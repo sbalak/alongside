@@ -1,0 +1,58 @@
+# Secrets — never commit real environment files
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.idea/
+.vscode/
+*.swp
+
+# Go (backend)
+backend/bin/
+backend/*.exe
+backend/*.exe~
+backend/*.dll
+backend/*.so
+backend/*.dylib
+backend/*.test
+backend/*.out
+backend/coverage.out
+backend/coverage.html
+bin/
+
+# Node / Expo (mobile)
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+mobile/expo-env.d.ts
+mobile/.metro-health-check*
+mobile/npm-debug.*
+mobile/yarn-debug.*
+mobile/yarn-error.*
+mobile/*.tsbuildinfo
+mobile/ios/
+mobile/android/
+
+# Node / Next (admin catalogue dashboard)
+admin/node_modules/
+admin/.next/
+admin/out/
+admin/build/
+admin/coverage/
+admin/*.tsbuildinfo
+admin/next-env.d.ts
+admin/npm-debug.*
+admin/yarn-debug.*
+admin/yarn-error.*
+
+
+# Docker
+*.log

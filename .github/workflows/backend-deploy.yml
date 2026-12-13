@@ -1,0 +1,41 @@
+name: Backend deploy (ACA)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-deploy.yml'
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.ALONGSIDEAPI_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.ALONGSIDEAPI_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.ALONGSIDEAPI_AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and push to ACR / deploy Container App
+        uses: azure/container-apps-deploy-action@v2
+        with:
+          appSourcePath: ${{ github.workspace }}
+          dockerfilePath: backend/Dockerfile
+          registryUrl: alongsideregistrysid.azurecr.io
+          registryUsername: ${{ secrets.ALONGSIDEAPI_REGISTRY_USERNAME }}
+          registryPassword: ${{ secrets.ALONGSIDEAPI_REGISTRY_PASSWORD }}
+          containerAppName: alongside-api
+          resourceGroup: alongside-rg
+          imageToBuild: alongsideregistrysid.azurecr.io/alongside-api:${{ github.sha }}
+
+      # Database migrations against production are intentionally manual.
+      # Run backend migrate with PROD credentials in a controlled step before traffic cutover.

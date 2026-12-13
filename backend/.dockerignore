@@ -1,0 +1,15 @@
+# Local secrets and OS junk
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+
+# Build artifacts and IDE
+bin/
+*.exe
+*.test
+.idea/
+.vscode/
+coverage.out
+coverage.html

@@ -1,0 +1,85 @@
+---
+description: Draft or review one month of unique topics for a single age year. Use only for the topic-catalogue activity. Read existing topics and exported age shifts first. Do not use for app features, lessons, or database inserts.
+globs: topics/**/*
+alwaysApply: false
+---
+
+# Topic generation
+
+Catalogue root: `topics/` in alongside-client. One run covers one age window only. Do not write lessons, do not insert into SQL Server, and do not edit the app.
+
+## Context to read first
+
+1. Every topic file under `topics/`, in every age window. Note the title, the question, the world, and the window.
+2. `topics/feedback/age-adjustments.json`. If a row names a topic, its `to` window is the current window. Do not invent a replacement for a topic that moved.
+
+If either source was not read, stop.
+
+## What one run may add
+
+- Windows are `4-5`, `5-6`, … `17-18`. A window is the year that starts on that birthday.
+- Add at most enough drafts to reach 30 topics in that one window. Count `draft` and `approved` files. `rejected` files do not count and must not be revived under a new title.
+- Spread them across the six worlds. Aim for 5 each. Give the next topic to the world that has the fewest.
+- Worlds, and their folders: `the-human-world`, `the-world-of-machines`, `the-world-of-stories-and-history`, `the-world-of-numbers`, `the-world-around-us`, `the-human-society`.
+- Parallel drafts may split by world. Each writer still reads the full catalogue first and writes only in its own world folder.
+
+## File
+
+`topics/5-6/the-human-world/why-does-our-heart-beat.md`
+
+```markdown
+---
+age: 5-6
+world: The Human World
+subject: Human body
+title: Why does our heart beat?
+status: draft
+---
+
+Discover how the heart moves blood around the body.
+
+Why this is real: The heart is a muscle that pushes blood through the body.
+What to notice together: A pulse at the wrist, before and after jumping.
+```
+
+Leave `status: draft`. A review pass may set `rejected`. Only a person sets `approved`.
+
+## Uniqueness
+
+The same idea in different words is one topic, in any window.
+
+- Reject: an existing "Why does our heart beat?" and a new "What makes the heart beat?"
+- Keep: "Why do we blink?" It is a different thing to notice.
+
+## Realness and fit
+
+- The subject is a real thing, place, event, or mechanism a parent and child can talk about or notice.
+- A 4–5 topic can be met by looking, listening, or a safe everyday try. A 17–18 topic can go further. Do not file an older explanation under an earlier year.
+- History names a real person, place, or event. Science stays accurate when simplified.
+- No medical diagnosis, no unsafe activity, and no fantasy stated as fact.
+
+## Review
+
+A review pass adds nothing. For each draft it checks uniqueness against the whole catalogue and the feedback file, then realness, then age fit. It sets `rejected` and one sentence of reason, or leaves `draft` for a person. Only `approved` topics may later be inserted into the database.
+
+## Feedback file
+
+The generation run reads this file and does not rewrite it. An export from the database, after parents have used the app, replaces it.
+
+```json
+{
+  "exportedAt": null,
+  "adjustments": [
+    {
+      "title": "Why does our heart beat?",
+      "from": "5-6",
+      "to": "6-7",
+      "direction": "too_advanced",
+      "inWindowResponses": 12,
+      "share": 0.75
+    }
+  ]
+}
+```
+
+A shift needs at least 10 responses from children inside the old window, and a share of at least two-thirds. `too_advanced` moves the window up one year. `too_easy` moves it down one year. `already_knows` does not move it. Nothing moves below `4-5` or above `17-18`.
