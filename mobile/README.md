@@ -1,26 +1,22 @@
-# Mobile — Expo parent app
+# Mobile
 
-Calm, parent-facing discovery journal for iOS, Android, and web (Expo Router). Deployed to Azure Static Web Apps for web.
-
-This app lives in the [alongside](https://github.com/sbalak/alongside) monorepo under `mobile/`. Go API: [`../backend`](../backend). Catalogue admin: [`../admin`](../admin).
-
-- Product spec: [docs/product/PROJECT_SPEC.md](../docs/product/PROJECT_SPEC.md)
-- Root setup: [README.md](../README.md)
+Expo parent app for iOS, Android, and web.
 
 ## Requirements
 
-- Node.js 22.13+ and npm (Expo SDK 58)
+- Node.js 22.13+ and npm
 
 ## Run locally
 
-From this directory (`mobile/`):
+Start the API first (`backend/`). Then:
 
 ```powershell
 npm install
+Copy-Item .env.example .env
 npx expo start --web
 ```
 
-Configure the API URL in `.env` (see `.env.example`):
+`.env` should contain:
 
 ```env
 EXPO_PUBLIC_API_BASE_URL=http://localhost:8080/api/v1
@@ -28,13 +24,12 @@ EXPO_PUBLIC_API_BASE_URL=http://localhost:8080/api/v1
 
 Only non-secret values may use the `EXPO_PUBLIC_` prefix.
 
-## Scripts
+## Checks
 
 ```powershell
+npx tsc --noEmit
 npm run lint
-npm run build          # expo export --platform web
+npm run build
 ```
 
-## Catalogue topics
-
-Topic markdown seeds live under `topics/` in this package. They are not loaded by the mobile app at runtime.
+Topic markdown under `topics/` is catalogue seed data. The app does not load those files at runtime.

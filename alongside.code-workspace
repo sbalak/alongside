@@ -3,8 +3,6 @@
     { "path": "backend", "name": "backend — Go API + migrations" },
     { "path": "mobile", "name": "mobile — Expo parent app" },
     { "path": "admin", "name": "admin — catalogue dashboard" },
-    { "path": "docs", "name": "docs — architecture & product" },
-    { "path": "infrastructure", "name": "infrastructure — Azure / IaC" },
     { "path": ".github/workflows", "name": "ci — GitHub Actions" }
   ],
   "settings": {}

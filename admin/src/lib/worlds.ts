@@ -30,9 +30,6 @@ export const AGE_WINDOWS_3_TO_10 = [
   '10-11',
 ] as const;
 
-/** @deprecated Use AGE_WINDOWS_3_TO_10 */
-export const AGE_WINDOWS_4_TO_10 = AGE_WINDOWS_3_TO_10;
-
 export const ALL_AGE_WINDOWS = [
   '3-4',
   '4-5',

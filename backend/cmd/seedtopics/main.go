@@ -16,7 +16,7 @@ import (
 )
 
 func main() {
-	defaultDir := filepath.Join("..", "alongside-client", "topics")
+	defaultDir := filepath.Join("..", "mobile", "topics")
 	if env := os.Getenv("TOPICS_DIR"); env != "" {
 		defaultDir = env
 	}

@@ -50,7 +50,6 @@ type AuthValue = {
   login: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
-  saveFamily: (timeZone: string, name?: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -153,13 +152,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setFamily(null);
         setProblem(null);
         setStatus('anonymous');
-      },
-      async saveFamily(timeZone: string, name?: string) {
-        const data = await api<{ family: FamilyRecord }>('/family', {
-          method: 'PATCH',
-          body: name === undefined ? { timeZone } : { timeZone, name },
-        });
-        setFamily(data.family);
       },
     }),
     [status, parent, family, problem, refresh, apply],
