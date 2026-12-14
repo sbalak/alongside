@@ -242,7 +242,15 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
   }, [auth.status]);
 
   useEffect(() => {
-    void refresh();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        void refresh();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [refresh]);
 
   const value = useMemo<FamilyValue>(() => {

@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { uiFont } from '@/lib/theme';
@@ -62,21 +62,17 @@ export function DatePickerField({
   onChange: (value: string) => void;
   hint?: string;
 }) {
-  const { colors, mode, type } = useTheme();
+  const { colors, type } = useTheme();
   const parsed = useMemo(() => parseDate(value), [value]);
 
-  const [year, setYear] = useState<number | null>(parsed.year);
-  const [month, setMonth] = useState<number | null>(parsed.month);
-  const [day, setDay] = useState<number | null>(parsed.day);
+  const [yearDraft, setYearDraft] = useState<number | null>(parsed.year);
+  const [monthDraft, setMonthDraft] = useState<number | null>(parsed.month);
+  const [dayDraft, setDayDraft] = useState<number | null>(parsed.day);
   const [openPicker, setOpenPicker] = useState<PickerKind | null>(null);
 
-  useEffect(() => {
-    if (parsed.year !== null && parsed.month !== null && parsed.day !== null) {
-      setYear(parsed.year);
-      setMonth(parsed.month);
-      setDay(parsed.day);
-    }
-  }, [parsed.year, parsed.month, parsed.day]);
+  const year = parsed.year ?? yearDraft;
+  const month = parsed.month ?? monthDraft;
+  const day = parsed.day ?? dayDraft;
 
   const currentYear = new Date().getFullYear();
 
@@ -107,9 +103,9 @@ export function DatePickerField({
   const commit = (nextYear: number | null, nextMonth: number | null, nextDay: number | null) => {
     const maxDay = daysInMonth(nextYear, nextMonth);
     const clampedDay = nextDay !== null ? Math.min(nextDay, maxDay) : null;
-    setYear(nextYear);
-    setMonth(nextMonth);
-    setDay(clampedDay);
+    setYearDraft(nextYear);
+    setMonthDraft(nextMonth);
+    setDayDraft(clampedDay);
     if (nextYear !== null && nextMonth !== null && clampedDay !== null) {
       onChange(formatDate(nextYear, nextMonth, clampedDay));
     }

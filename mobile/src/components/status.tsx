@@ -28,7 +28,6 @@ export function LoadingState({
     if (!lines?.length) {
       return;
     }
-    setLineIndex(0);
     const id = setInterval(() => {
       setLineIndex((i) => (i + 1) % lines.length);
     }, lineIntervalMs);
@@ -43,7 +42,7 @@ export function LoadingState({
     >
       <ActivityIndicator size="large" color={colors.accent} />
       <Text style={type.emphasis}>{title}</Text>
-      {lines?.length ? <Text style={type.body}>{lines[lineIndex]}</Text> : null}
+      {lines?.length ? <Text style={type.body}>{lines[lineIndex % lines.length]}</Text> : null}
       {detail ? <Text style={type.meta}>{detail}</Text> : null}
     </View>
   );

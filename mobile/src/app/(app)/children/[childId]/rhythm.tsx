@@ -79,7 +79,15 @@ export default function RhythmScreen() {
   }, [childId, family]);
 
   useEffect(() => {
-    void load();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        void load();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [load]);
 
   const move = (index: number, delta: -1 | 1) => {

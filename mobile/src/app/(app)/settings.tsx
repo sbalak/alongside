@@ -45,7 +45,15 @@ export default function SettingsScreen() {
   }, []);
 
   useEffect(() => {
-    void loadFamily();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        void loadFamily();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadFamily]);
 
   const sendInvite = async () => {

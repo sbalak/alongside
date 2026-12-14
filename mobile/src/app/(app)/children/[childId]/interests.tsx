@@ -96,7 +96,15 @@ export default function InterestsScreen() {
   }, [childId, family]);
 
   useEffect(() => {
-    void load('load');
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        void load('load');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [load]);
 
   const byNormalized = useMemo(() => {

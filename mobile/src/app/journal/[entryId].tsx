@@ -60,7 +60,15 @@ function JournalEntryDetailBody() {
   }, [child, entryId, family]);
 
   useEffect(() => {
-    void load();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        void load();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [load]);
 
   const save = async () => {
