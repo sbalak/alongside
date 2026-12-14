@@ -280,16 +280,16 @@ func handleWorlds(db *sql.DB) http.HandlerFunc {
 func handleInsertDraft(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
-			AgeWindow      string `json:"ageWindow"`
-			LearningWorld  string `json:"learningWorld"`
-			Subject        string `json:"subject"`
-			Title          string `json:"title"`
-			Summary        string `json:"summary"`
-			WhyReal        string `json:"whyReal"`
-			WhatToNotice   string `json:"whatToNotice"`
-			Provider       string `json:"provider"`
-			Model          string `json:"model"`
-			Slug           string `json:"slug"`
+			AgeWindow     string `json:"ageWindow"`
+			LearningWorld string `json:"learningWorld"`
+			Subject       string `json:"subject"`
+			Title         string `json:"title"`
+			Summary       string `json:"summary"`
+			WhyReal       string `json:"whyReal"`
+			WhatToNotice  string `json:"whatToNotice"`
+			Provider      string `json:"provider"`
+			Model         string `json:"model"`
+			Slug          string `json:"slug"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			writeErr(w, 400, "invalid json")
