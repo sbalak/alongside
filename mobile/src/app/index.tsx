@@ -15,9 +15,9 @@ import { useTheme } from '@/lib/theme/provider';
 type Mode = 'login' | 'register';
 
 const SOCIAL_PROVIDERS = [
-  { id: 'apple', label: 'Apple', icon: 'logo-apple' as const, iconColor: undefined },
-  { id: 'google', label: 'Google', icon: 'logo-google' as const, iconColor: '#4285F4' },
-  { id: 'facebook', label: 'Facebook', icon: 'logo-facebook' as const, iconColor: '#1877F2' },
+  { id: 'apple', label: 'Apple', icon: 'logo-apple' as const },
+  { id: 'google', label: 'Google', icon: 'logo-google' as const },
+  { id: 'facebook', label: 'Facebook', icon: 'logo-facebook' as const },
 ];
 
 export default function WelcomeScreen() {
@@ -174,7 +174,7 @@ export default function WelcomeScreen() {
             })}
           >
             <View style={{ width: 24, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name={provider.icon} size={20} color={provider.iconColor ?? colors.text} />
+              <Ionicons name={provider.icon} size={20} color={colors.text} />
             </View>
             <Text
               style={[type.meta, { flex: 1, color: colors.text, textAlign: 'center', fontWeight: '600' }]}
