@@ -1,7 +1,7 @@
 name: Backend deploy (ACA)
 
 # Production deploy. Never runs database migrations.
-# Auth is GitHub OIDC into Azure. ACR push uses the registry username/password secrets.
+# Auth is GitHub OIDC into Azure. ACR push uses az acr login, not a registry password.
 
 on:
   workflow_dispatch:
@@ -29,17 +29,32 @@ jobs:
           tenant-id: ${{ secrets.ALONGSIDEAPI_AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.ALONGSIDEAPI_AZURE_SUBSCRIPTION_ID }}
 
-      - name: Build and push to ACR / deploy Container App
-        uses: azure/container-apps-deploy-action@v2
-        with:
-          appSourcePath: ${{ github.workspace }}
-          dockerfilePath: backend/Dockerfile
-          registryUrl: alongsideregistrysid.azurecr.io
-          registryUsername: ${{ secrets.ALONGSIDEAPI_REGISTRY_USERNAME }}
-          registryPassword: ${{ secrets.ALONGSIDEAPI_REGISTRY_PASSWORD }}
-          containerAppName: alongside-api
-          resourceGroup: alongside-rg
-          imageToBuild: alongsideregistrysid.azurecr.io/alongside-api:${{ github.sha }}
+      - name: Build and push image with ACR login
+        run: |
+          set -euo pipefail
+          az acr login --name alongsideregistrysid
+          IMAGE="alongsideregistrysid.azurecr.io/alongside-api:${GITHUB_SHA}"
+          docker build -f backend/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Update Container App alongside-api
+        run: |
+          set -euo pipefail
+          CONTAINER=$(az containerapp show \
+            --name alongside-api \
+            --resource-group alongside-rg \
+            --query "properties.template.containers[0].name" \
+            --output tsv)
+          if [ -z "$CONTAINER" ] || [ "$CONTAINER" = "null" ]; then
+            echo "Container App alongside-api has no container to update" >&2
+            exit 1
+          fi
+          az containerapp update \
+            --name alongside-api \
+            --resource-group alongside-rg \
+            --container-name "$CONTAINER" \
+            --image "$IMAGE"
 
       # Database migrations against production are intentionally manual.
       # Run backend migrate with PROD credentials in a controlled step before traffic cutover.

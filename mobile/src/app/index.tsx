@@ -15,14 +15,14 @@ import { useTheme } from '@/lib/theme/provider';
 type Mode = 'login' | 'register';
 
 const SOCIAL_PROVIDERS = [
-  { id: 'google', label: 'Google', icon: 'logo-google' as const },
-  { id: 'facebook', label: 'Facebook', icon: 'logo-facebook' as const },
-  { id: 'apple', label: 'Apple', icon: 'logo-apple' as const },
+  { id: 'apple', label: 'Apple', icon: 'logo-apple' as const, iconColor: undefined },
+  { id: 'google', label: 'Google', icon: 'logo-google' as const, iconColor: '#4285F4' },
+  { id: 'facebook', label: 'Facebook', icon: 'logo-facebook' as const, iconColor: '#1877F2' },
 ];
 
 export default function WelcomeScreen() {
   const auth = useAuth();
-  const { colors, type } = useTheme();
+  const { colors, type, mode: appearance } = useTheme();
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -150,31 +150,39 @@ export default function WelcomeScreen() {
         <View style={{ flex: 1, height: 1, backgroundColor: colors.fieldBorder }} />
       </View>
 
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ gap: 10 }}>
         {SOCIAL_PROVIDERS.map((provider) => (
           <Pressable
             key={provider.id}
             accessibilityRole="button"
-            accessibilityLabel={`${provider.label} sign-in coming soon`}
+            accessibilityLabel={`Continue with ${provider.label}`}
+            accessibilityHint={`${provider.label} sign-in coming soon`}
             onPress={() =>
               setSocialNotice(`${provider.label} sign-in is coming soon. Use email and password for now.`)
             }
-            style={{
-              flex: 1,
+            style={({ pressed }) => ({
+              minHeight: 48,
+              flexDirection: 'row',
               alignItems: 'center',
-              gap: 6,
-              paddingVertical: 12,
-              paddingHorizontal: 8,
+              paddingVertical: 13,
+              paddingHorizontal: 18,
               borderWidth: 1,
+              borderRadius: 999,
               borderColor: colors.fieldBorder,
-              backgroundColor: colors.field,
-            }}
+              backgroundColor: appearance === 'dark' ? colors.field : '#FFFFFF',
+              opacity: pressed ? 0.85 : 1,
+            })}
           >
-            <Text style={[type.meta, { color: colors.textMuted }]}>Soon</Text>
-            <Ionicons name={provider.icon} size={18} color={colors.text} />
-            <Text style={[type.meta, { color: colors.text }]} numberOfLines={1}>
-              {provider.label}
+            <View style={{ width: 24, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name={provider.icon} size={20} color={provider.iconColor ?? colors.text} />
+            </View>
+            <Text
+              style={[type.meta, { flex: 1, color: colors.text, textAlign: 'center', fontWeight: '600' }]}
+              numberOfLines={1}
+            >
+              Continue with {provider.label}
             </Text>
+            <View style={{ width: 24 }} />
           </Pressable>
         ))}
       </View>
