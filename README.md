@@ -4,9 +4,9 @@ Parent-facing discovery journal. Children do not use the app.
 
 | Folder | What it does |
 |--------|----------------|
-| [`backend/`](backend/) | Go REST API, SQL migrations, catalogue bridge |
+| [`backend/`](backend/) | Go REST API and SQL migrations |
 | [`mobile/`](mobile/) | Expo parent app for Android, iOS, and web |
-| [`admin/`](admin/) | Local Next.js catalogue admin |
+| [`admin/`](admin/) | ASP.NET Core catalogue admin (SQL + UI in one process) |
 | [`.github/workflows/`](.github/workflows/) | CI and Azure deploy |
 
 ## Quick start (Windows)
@@ -15,7 +15,7 @@ Parent-facing discovery journal. Children do not use the app.
 alongside.bat
 ```
 
-Starts LocalDB, applies migrations, API on `http://localhost:8080`, catalogue bridge on `:8090`, admin on `:3000`, and Expo on `:8081`.
+Starts LocalDB, applies migrations, API on `http://localhost:8080`, catalogue admin on `http://127.0.0.1:5080`, and Expo on `:8081`.
 
 ### Manual
 
@@ -27,15 +27,11 @@ cd backend
 Copy-Item .env.example .env
 go run ./cmd/migrate
 go run ./cmd/api
-# optional LocalDB helper for admin:
-# go run ./cmd/cataloguebridge
 ```
 
 ```powershell
 cd admin
-npm install
-Copy-Item .env.example .env
-npx next dev -p 3000
+dotnet run
 ```
 
 ```powershell
@@ -55,7 +51,7 @@ docker build -f backend/Dockerfile -t alongside-api .
 ## Configuration
 
 - Backend: `backend/.env.example`
-- Admin: `admin/.env.example`
+- Admin: `admin/appsettings.json` (`Catalogue:Environment` is `Local` or `Prod`)
 - Mobile: `mobile/.env.example` (`EXPO_PUBLIC_API_BASE_URL` only)
 
 ## Checks
@@ -63,9 +59,9 @@ docker build -f backend/Dockerfile -t alongside-api .
 ```powershell
 cd backend; gofmt -w .; go vet ./...; go test ./...
 cd ../mobile; npm ci; npm run lint; npx tsc --noEmit
-cd ../admin; npm ci; npm run lint
+cd ../admin; dotnet test tests/Alongside.Admin.Tests
 ```
 
 ## Deploy
 
-GitHub Actions deploy the API to Azure Container Apps and the mobile web build to Static Web Apps. Apply SQL migrations against Azure SQL yourself before relying on a new schema. Do not point admin at production unless `ALLOW_PROD_WRITE=true`.
+GitHub Actions deploy the API to Azure Container Apps and the mobile web build to Static Web Apps. Apply SQL migrations against Azure SQL yourself before relying on a new schema. The catalogue admin is not part of that API. Point it at production only by setting `Catalogue:Environment` to `Prod`, and allow writes only with `Catalogue:AllowProdWrite` set to `true`.

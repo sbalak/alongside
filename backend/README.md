@@ -1,6 +1,6 @@
 # Backend
 
-Go API, migrations, catalogue bridge, and DEV reset.
+Go API, migrations, and DEV reset.
 
 ## Requirements
 
@@ -17,11 +17,7 @@ go run ./cmd/migrate
 go run ./cmd/api
 ```
 
-Optional admin helper (localhost only):
-
-```powershell
-go run ./cmd/cataloguebridge
-```
+The catalogue admin is the ASP.NET Core app in `admin/`. It talks to SQL itself and is not part of this API.
 
 Health: `GET http://localhost:8080/health`  
 Readiness: `GET http://localhost:8080/ready`

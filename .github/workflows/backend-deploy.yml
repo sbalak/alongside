@@ -1,5 +1,8 @@
 name: Backend deploy (ACA)
 
+# Production deploy. Never runs database migrations.
+# Auth is GitHub OIDC into Azure. ACR push uses the registry username/password secrets.
+
 on:
   workflow_dispatch:
   push:
@@ -15,6 +18,7 @@ permissions:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - uses: actions/checkout@v4
 

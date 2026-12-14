@@ -1,0 +1,31 @@
+@using Microsoft.Extensions.Options
+@inject IOptionsMonitor<CatalogueOptions> Settings
+@{
+    var banner = CatalogueOptions.Describe(Settings.CurrentValue);
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>With Me · Catalogue</title>
+    <link rel="stylesheet" href="~/site.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="env-banner env-@banner.Css">
+        <strong>@banner.Label</strong>
+        <span>@banner.Server / @banner.Database</span>
+    </div>
+    <nav>
+        <span class="brand">With Me · Catalogue</span>
+        <a asp-page="/Index">Overview</a>
+        <a asp-page="/Topics">Topics</a>
+        <a asp-page="/Generate">Generate</a>
+        <a asp-page="/Runs">Runs</a>
+    </nav>
+    <main>
+        @RenderBody()
+    </main>
+</body>
+</html>

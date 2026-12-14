@@ -1,0 +1,110 @@
+@page
+@model Alongside.Admin.Pages.TopicsModel
+
+<h1>Topics</h1>
+<p class="muted">List, filter, and approve drafts so they become live for Today.</p>
+
+<form class="filters" method="get">
+    <select asp-for="AgeWindow">
+        <option value="">All ages</option>
+        @foreach (var age in CatalogueCatalog.AllAges)
+        {
+            <option value="@age">@age</option>
+        }
+    </select>
+    <select asp-for="Status">
+        <option value="">All statuses</option>
+        @foreach (var status in CatalogueCatalog.Statuses)
+        {
+            <option value="@status">@status</option>
+        }
+    </select>
+    <select asp-for="LearningWorld">
+        <option value="">All worlds</option>
+        @foreach (var world in CatalogueCatalog.LearningWorlds)
+        {
+            <option value="@world">@CatalogueCatalog.WorldLabel(world)</option>
+        }
+    </select>
+    <input asp-for="Q" type="text" placeholder="Search title / subject" />
+    <button type="submit" class="secondary">Refresh</button>
+</form>
+
+@if (Model.Error is not null)
+{
+    <div class="notice">@Model.Error</div>
+}
+
+<div class="card">
+    <table>
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th>Age</th>
+                <th>World</th>
+                <th>Status</th>
+                <th>Model</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var topic in Model.Topics)
+            {
+                <tr>
+                    <td>
+                        <div>@topic.Title</div>
+                        <div class="muted">@topic.Subject</div>
+                    </td>
+                    <td>@topic.AgeWindow</td>
+                    <td>@CatalogueCatalog.WorldLabel(topic.LearningWorld)</td>
+                    <td><span class="badge @topic.Status">@topic.Status</span></td>
+                    <td class="muted">@(topic.GenerationModel ?? "—")</td>
+                    <td>
+                        <div class="row-actions">
+                            @if (topic.Status != "approved")
+                            {
+                                <form method="post" asp-page-handler="Status">
+                                    <input type="hidden" name="id" value="@topic.Id" />
+                                    <input type="hidden" name="nextStatus" value="approved" />
+                                    <input type="hidden" asp-for="AgeWindow" />
+                                    <input type="hidden" asp-for="Status" />
+                                    <input type="hidden" asp-for="LearningWorld" />
+                                    <input type="hidden" asp-for="Q" />
+                                    <button type="submit">Approve</button>
+                                </form>
+                            }
+                            @if (topic.Status != "rejected")
+                            {
+                                <form method="post" asp-page-handler="Status">
+                                    <input type="hidden" name="id" value="@topic.Id" />
+                                    <input type="hidden" name="nextStatus" value="rejected" />
+                                    <input type="hidden" asp-for="AgeWindow" />
+                                    <input type="hidden" asp-for="Status" />
+                                    <input type="hidden" asp-for="LearningWorld" />
+                                    <input type="hidden" asp-for="Q" />
+                                    <button type="submit" class="danger">Reject</button>
+                                </form>
+                            }
+                            @if (topic.Status != "draft")
+                            {
+                                <form method="post" asp-page-handler="Status">
+                                    <input type="hidden" name="id" value="@topic.Id" />
+                                    <input type="hidden" name="nextStatus" value="draft" />
+                                    <input type="hidden" asp-for="AgeWindow" />
+                                    <input type="hidden" asp-for="Status" />
+                                    <input type="hidden" asp-for="LearningWorld" />
+                                    <input type="hidden" asp-for="Q" />
+                                    <button type="submit" class="secondary">Back to draft</button>
+                                </form>
+                            }
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (Model.Topics.Count == 0 && Model.Error is null)
+    {
+        <p class="muted">No topics match these filters.</p>
+    }
+</div>

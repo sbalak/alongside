@@ -1,0 +1,117 @@
+@page
+@model Alongside.Admin.Pages.GenerateModel
+
+<h1>Generate catalogue</h1>
+<p class="muted">
+    Creates <strong>new draft</strong> topics for one age window (up to @CatalogueCatalog.TargetPerAge total).
+    Similar titles already in the database are skipped. Review drafts on Topics before approving them live.
+</p>
+
+<form class="filters" method="post">
+    <label class="muted">
+        Age
+        <select asp-for="AgeWindow">
+            @foreach (var age in CatalogueCatalog.Ages3To10)
+            {
+                <option value="@age">@age</option>
+            }
+        </select>
+    </label>
+    <label class="muted">
+        New drafts this run
+        <input asp-for="Count" type="number" min="1" max="@CatalogueCatalog.TargetPerAge" />
+    </label>
+    <button type="submit" class="secondary" formmethod="get">Refresh estimate</button>
+    @if (Model.Estimate?.WillGenerate == 0)
+    {
+        <button type="submit" disabled>Nothing to generate for @Model.AgeWindow</button>
+    }
+    else
+    {
+        <button type="submit">Generate @(Model.Estimate?.WillGenerate ?? Model.Count) drafts for @Model.AgeWindow</button>
+    }
+</form>
+
+@if (Model.Error is not null)
+{
+    <div class="notice">@Model.Error</div>
+}
+
+@if (Model.Estimate is not null)
+{
+    <div class="card">
+        <h2>Token &amp; cost guidance</h2>
+        <div class="grid">
+            <div class="stat">
+                <span class="muted">Already in window</span>
+                <strong>@Model.Estimate.ExistingInWindow</strong>
+            </div>
+            <div class="stat">
+                <span class="muted">Room left to @Model.Estimate.CatalogueTarget</span>
+                <strong>@Model.Estimate.RemainingToCatalogue</strong>
+            </div>
+            <div class="stat">
+                <span class="muted">This run will create</span>
+                <strong>@Model.Estimate.WillGenerate</strong>
+            </div>
+            <div class="stat">
+                <span class="muted">Est. USD</span>
+                <strong>$@Model.Estimate.Estimate.EstimatedUsd.ToString("0.00")</strong>
+            </div>
+        </div>
+        @if (Model.Estimate.WillGenerate == 0)
+        {
+            <div class="notice" style="margin-top: 12px">
+                Nothing to generate — @Model.AgeWindow already has @Model.Estimate.ExistingInWindow topics
+                @if (Model.Estimate.RemainingToCatalogue == 0)
+                {
+                    <text> (catalogue full at @Model.Estimate.CatalogueTarget).</text>
+                }
+                else
+                {
+                    <text>.</text>
+                }
+            </div>
+        }
+        <p class="muted" style="margin-top: 12px">
+            Model: <strong>@Model.Estimate.Estimate.Model</strong>
+            · Provider: <strong>@Model.Estimate.Estimate.Provider</strong>
+            · Est. tokens: @Model.Estimate.Estimate.TotalTokens.ToString("N0")
+            · Batches: @Model.Estimate.Estimate.Batches × ~@Model.Estimate.Estimate.BatchSize
+        </p>
+        <p class="muted">@Model.Estimate.Estimate.Note</p>
+    </div>
+}
+
+@if (Model.Outcome is not null)
+{
+    <div class="card">
+        <h2>Last run</h2>
+        @if (!string.IsNullOrWhiteSpace(Model.Outcome.Message))
+        {
+            <p>@Model.Outcome.Message</p>
+        }
+        else
+        {
+            <p>
+                Created <strong>@Model.Outcome.Created</strong> of @Model.Outcome.Need for @Model.Outcome.AgeWindow.
+                Skipped @Model.Outcome.SkippedSimilar similar or invalid drafts.
+                Tokens: @((Model.Outcome.PromptTokens + Model.Outcome.CompletionTokens).ToString("N0"))
+                (@Model.Outcome.Provider / @Model.Outcome.Model).
+            </p>
+        }
+        @if (Model.Outcome.Samples.Count > 0)
+        {
+            <ul>
+                @foreach (var sample in Model.Outcome.Samples)
+                {
+                    <li>@sample.Title <span class="muted">@CatalogueCatalog.WorldLabel(sample.LearningWorld)</span></li>
+                }
+            </ul>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.Outcome.Note))
+        {
+            <p class="muted">@Model.Outcome.Note</p>
+        }
+    </div>
+}

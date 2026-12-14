@@ -1,0 +1,51 @@
+@page
+@model Alongside.Admin.Pages.RunsModel
+
+<h1>Generation runs</h1>
+<p class="muted">Each batch job records model, tokens, created drafts, and near-duplicates skipped.</p>
+
+@if (Model.Error is not null)
+{
+    <div class="notice">@Model.Error</div>
+}
+
+<div class="card">
+    <table>
+        <thead>
+            <tr>
+                <th>When</th>
+                <th>Age</th>
+                <th>Created</th>
+                <th>Skipped</th>
+                <th>Tokens</th>
+                <th>Model</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var run in Model.Runs)
+            {
+                var badge = run.Status == "completed" ? "approved" : run.Status == "failed" ? "rejected" : "draft";
+                <tr>
+                    <td class="muted">@run.CreatedAtUtc</td>
+                    <td>@run.AgeWindow</td>
+                    <td>@run.CreatedCount/@run.TargetCount</td>
+                    <td>@run.SkippedSimilar</td>
+                    <td>@run.TotalTokens.ToString("N0")</td>
+                    <td class="muted">@run.Provider/@run.Model</td>
+                    <td>
+                        <span class="badge @badge">@run.Status</span>
+                        @if (!string.IsNullOrWhiteSpace(run.ErrorMessage))
+                        {
+                            <div class="muted">@run.ErrorMessage</div>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (Model.Runs.Count == 0 && Model.Error is null)
+    {
+        <p class="muted">No runs yet.</p>
+    }
+</div>

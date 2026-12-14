@@ -1,0 +1,97 @@
+@page
+@model Alongside.Admin.Pages.IndexModel
+@{
+    var targetTotal = CatalogueCatalog.Ages3To10.Length * CatalogueCatalog.TargetPerAge;
+}
+
+<h1>Catalogue overview</h1>
+<p class="muted">
+    This admin reads and writes SQL itself. It does not call the public Alongside API.
+    Target for ages 3–10: @CatalogueCatalog.Ages3To10.Length × @CatalogueCatalog.TargetPerAge = @targetTotal topics.
+    Drafts stay off Today until approved.
+    Switch the database with <code>Catalogue:Environment</code> in <code>appsettings.json</code> (<code>Local</code> or <code>Prod</code>).
+</p>
+
+@if (Model.Error is not null)
+{
+    <div class="notice">
+        <strong>Could not read the catalogue.</strong>
+        <div style="margin-top: 8px">@Model.Error</div>
+        <div class="muted" style="margin-top: 10px">
+            Local uses <code>(localdb)\MSSQLLocalDB</code> / <code>alongside-db</code>.
+            Put production credentials and Azure OpenAI settings in <code>appsettings.overrides.json</code> (not committed).
+            Prod writes stay off until <code>Catalogue:AllowProdWrite</code> is true.
+        </div>
+    </div>
+}
+else if (Model.Stats is null)
+{
+    <p class="muted">Loading stats…</p>
+}
+else
+{
+    <div class="grid">
+        <div class="stat">
+            <span class="muted">Total in DB</span>
+            <strong>@Model.Stats.Total</strong>
+        </div>
+        <div class="stat">
+            <span class="muted">Live (approved)</span>
+            <strong>@Model.Stats.LiveApproved</strong>
+        </div>
+        <div class="stat">
+            <span class="muted">Drafts</span>
+            <strong>@Model.Stats.Draft</strong>
+        </div>
+        <div class="stat">
+            <span class="muted">With model tag</span>
+            <strong>@Model.Stats.WithModel</strong>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Coverage 3–10</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Age</th>
+                    <th>Count</th>
+                    <th>Target</th>
+                    <th>Remaining</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Coverage)
+                {
+                    <tr>
+                        <td>@row.AgeWindow</td>
+                        <td>@row.Count</td>
+                        <td>@row.Target</td>
+                        <td>@row.Remaining</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>By world</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>World</th>
+                    <th>Count</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var pair in Model.Stats.ByWorld.OrderByDescending(item => item.Value))
+                {
+                    <tr>
+                        <td>@CatalogueCatalog.WorldLabel(pair.Key)</td>
+                        <td>@pair.Value</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

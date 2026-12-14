@@ -1,5 +1,5 @@
 ﻿# Alongside local DEV launcher.
-# Starts LocalDB, migrations, API, catalogue bridge, admin dashboard, and Expo.
+# Starts LocalDB, migrations, API, catalogue admin, and Expo.
 # Closing this window (or Ctrl+C) stops every child process.
 
 $ErrorActionPreference = 'Stop'
@@ -15,8 +15,7 @@ function Write-Banner {
   Write-Host ' Alongside — local DEV' -ForegroundColor Cyan
   Write-Host '========================================' -ForegroundColor Cyan
   Write-Host ' API (Go)            http://localhost:8080'
-  Write-Host ' Catalogue bridge    http://127.0.0.1:8090  (LocalDB helper)'
-  Write-Host ' Admin dashboard     http://localhost:3000'
+  Write-Host ' Catalogue admin     http://127.0.0.1:5080'
   Write-Host ' Expo / mobile       http://localhost:8081'
   Write-Host ' Database            (localdb)\MSSQLLocalDB / alongside-db'
   Write-Host ' Close this window or Ctrl+C to stop everything.'
@@ -40,7 +39,7 @@ function Stop-Tracked {
       ForEach-Object { try { & taskkill.exe /PID $_ /T /F 2>$null | Out-Null } catch {} }
     Remove-Item $PidFile -Force -ErrorAction SilentlyContinue
   }
-  Stop-PortListeners -Ports @(8080, 8090, 3000, 8081)
+  Stop-PortListeners -Ports @(8080, 5080, 8081)
 }
 
 function Start-TrackedProcess {
@@ -92,31 +91,16 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "migrate failed ($LASTEXITCODE)" }
   } finally { Pop-Location }
 
-  # Point admin at the local catalogue bridge for LocalDB.
-  if (Test-Path $Dashboard) {
-    $dashEnvPath = Join-Path $Dashboard '.env'
-    if (Test-Path $dashEnvPath) {
-      $lines = Get-Content $dashEnvPath | Where-Object {
-        $_ -notmatch '^\s*CATALOGUE_BRIDGE_URL=' -and $_ -notmatch '^\s*ALONGSIDE_ENV='
-      }
-      $lines += 'ALONGSIDE_ENV=dev'
-      $lines += 'CATALOGUE_BRIDGE_URL=http://127.0.0.1:8090'
-      Set-Content -Path $dashEnvPath -Value ($lines -join "`n") -Encoding utf8
-    }
-  }
-
   Start-TrackedProcess -Name 'API' -WorkingDirectory $Server -FilePath 'go' -ArgumentList @('run', './cmd/api') -Environment @{
     APP_ENV = 'development'
   }
-  Start-TrackedProcess -Name 'CatalogueBridge' -WorkingDirectory $Server -FilePath 'go' -ArgumentList @('run', './cmd/cataloguebridge') -Environment @{
-    APP_ENV               = 'development'
-    CATALOGUE_BRIDGE_ADDR = '127.0.0.1:8090'
-  }
 
-  if (Test-Path $Dashboard) {
-    Start-TrackedProcess -Name 'Admin' -WorkingDirectory $Dashboard -FilePath 'npx' -ArgumentList @('next', 'dev', '-p', '3000')
+  if (Test-Path (Join-Path $Dashboard 'Alongside.Admin.csproj')) {
+    Start-TrackedProcess -Name 'Admin' -WorkingDirectory $Dashboard -FilePath 'dotnet' -ArgumentList @('run', '--no-launch-profile') -Environment @{
+      ASPNETCORE_ENVIRONMENT = 'Development'
+    }
   } else {
-    Write-Host "Admin package missing at $Dashboard — skipping." -ForegroundColor DarkYellow
+    Write-Host "Admin project missing at $Dashboard — skipping." -ForegroundColor DarkYellow
   }
 
   Start-TrackedProcess -Name 'Expo' -WorkingDirectory $Client -FilePath 'npx' -ArgumentList @('expo', 'start', '--port', '8081')
