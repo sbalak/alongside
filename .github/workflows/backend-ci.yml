@@ -1,16 +1,24 @@
 name: Backend CI
 
+# Tests on pull requests. A push to main that passes tests starts Backend deploy.
+
 on:
   push:
     branches: [main]
     paths:
       - 'backend/**'
       - '.github/workflows/backend-ci.yml'
+      - '.github/workflows/backend-deploy.yml'
   pull_request:
     branches: [main]
     paths:
       - 'backend/**'
       - '.github/workflows/backend-ci.yml'
+      - '.github/workflows/backend-deploy.yml'
+
+permissions:
+  id-token: write
+  contents: read
 
 jobs:
   test:
@@ -32,3 +40,9 @@ jobs:
         run: go test ./...
       - name: go build API
         run: go build -o /dev/null ./cmd/api
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/backend-deploy.yml
+    secrets: inherit

@@ -1,19 +1,20 @@
 name: Backend deploy (ACA)
 
 # Production deploy. Never runs database migrations.
+# Backend CI calls this after tests pass on main. It can also be run manually.
 # Auth is GitHub OIDC into Azure. ACR push uses az acr login, not a registry password.
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'backend/**'
-      - '.github/workflows/backend-deploy.yml'
+  workflow_call:
 
 permissions:
   id-token: write
   contents: read
+
+concurrency:
+  group: backend-production-deploy
+  cancel-in-progress: false
 
 jobs:
   build-and-deploy:
