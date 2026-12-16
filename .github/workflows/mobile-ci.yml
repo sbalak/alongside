@@ -1,16 +1,20 @@
 name: Mobile CI
 
+# Tests on pull requests. A push to main that passes starts Mobile deploy.
+
 on:
   push:
     branches: [main]
     paths:
       - 'mobile/**'
       - '.github/workflows/mobile-ci.yml'
+      - '.github/workflows/mobile-deploy.yml'
   pull_request:
     branches: [main]
     paths:
       - 'mobile/**'
       - '.github/workflows/mobile-ci.yml'
+      - '.github/workflows/mobile-deploy.yml'
 
 jobs:
   validate:
