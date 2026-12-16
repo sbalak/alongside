@@ -88,7 +88,7 @@ function LessonReaderBody() {
     } finally {
       setLoading(false);
     }
-  }, [child?.id, family, preferCurrent, topicId]);
+  }, [child, family, preferCurrent, topicId]);
 
   useEffect(() => {
     let cancelled = false;
