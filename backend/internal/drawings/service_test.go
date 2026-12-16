@@ -14,7 +14,7 @@ type planStub struct {
 	calls   int
 }
 
-func (p *planStub) Plan(context.Context, topics.Topic) (Decision, error) {
+func (p *planStub) Plan(context.Context, topics.Topic, string) (Decision, error) {
 	p.calls++
 	return Decision{InRoom: p.inRoom, Subject: p.subject}, nil
 }
@@ -59,7 +59,7 @@ func TestEnsureStoresOneDrawing(t *testing.T) {
 	blobs := &memBlobs{files: map[string][]byte{}}
 	svc := NewService(store, plan, render, blobs)
 
-	png, err := svc.Ensure(context.Background(), topic)
+	png, err := svc.Ensure(context.Background(), topic, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestEnsureStoresOneDrawing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := svc.Ensure(context.Background(), saved)
+	again, err := svc.Ensure(context.Background(), saved, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestEnsureSkipsWhatIsInTheRoom(t *testing.T) {
 	render := &renderStub{png: []byte("nope")}
 	blobs := &memBlobs{files: map[string][]byte{}}
 	svc := NewService(store, plan, render, blobs)
-	png, err := svc.Ensure(context.Background(), topic)
+	png, err := svc.Ensure(context.Background(), topic, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,5 +107,28 @@ func TestEnsureSkipsWhatIsInTheRoom(t *testing.T) {
 	}
 	if saved.InkDrawingStatus != topics.InkSkipped {
 		t.Fatalf("status = %s", saved.InkDrawingStatus)
+	}
+}
+
+func TestEnsureDrawsWhenASubjectIsNamed(t *testing.T) {
+	store := topics.NewMemoryStore()
+	topic := topics.Topic{
+		ID: "33333333-3333-4333-8333-333333333333", Slug: "the-heart", AgeWindow: "5-6",
+		LearningWorld: "the-human-world", Subject: "Human body", Title: "Why does our heart beat?",
+		Summary: "The heart pumps blood.", IsActive: true, InkDrawingStatus: topics.InkPending,
+	}
+	if err := store.UpsertTopic(context.Background(), topic, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	plan := &planStub{inRoom: true, subject: "a heart"}
+	render := &renderStub{png: []byte("\x89PNG\r\n\x1a\nheart")}
+	blobs := &memBlobs{files: map[string][]byte{}}
+	svc := NewService(store, plan, render, blobs)
+	png, err := svc.Ensure(context.Background(), topic, "Listen to a heartbeat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(png) != string(render.png) || render.calls != 1 {
+		t.Fatalf("named subject should still draw, calls=%d", render.calls)
 	}
 }

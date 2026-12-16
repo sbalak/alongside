@@ -37,14 +37,14 @@ func NewPlanner(baseURL, apiKey, model string) *Planner {
 	}
 }
 
-func (p *Planner) Plan(ctx context.Context, topic topics.Topic) (Decision, error) {
+func (p *Planner) Plan(ctx context.Context, topic topics.Topic, activity string) (Decision, error) {
 	if strings.TrimSpace(p.APIKey) == "" || strings.TrimSpace(p.BaseURL) == "" || strings.TrimSpace(p.Model) == "" {
 		return Decision{}, errors.New("lesson model is not configured for drawing decisions")
 	}
 	payload := map[string]any{
 		"model":             p.Model,
 		"instructions":      "You choose whether a parent and child can look at the real thing for a topic. Reply with JSON only.",
-		"input":             planInput(topic),
+		"input":             planInput(topic, activity),
 		"max_output_tokens": 300,
 		"text": map[string]any{
 			"format": map[string]string{"type": "json_object"},
@@ -93,18 +93,19 @@ func (p *Planner) Plan(ctx context.Context, topic topics.Topic) (Decision, error
 	return decision, nil
 }
 
-func planInput(topic topics.Topic) string {
+func planInput(topic topics.Topic, activity string) string {
 	return fmt.Sprintf(`Topic title: %s
 Summary: %s
 Why it is real: %s
 What to notice: %s
+Lesson activity: %s
 
-Decide if a parent and child can look at the real thing during this topic in an ordinary home, with no special trip and no screen.
-Answer JSON only: {"in_the_room": true or false, "subject": "a short noun phrase"}
-Set in_the_room true for things already around them, such as a puddle, a shadow, a spoon, or their own hands.
-Set in_the_room false for things they cannot have in the room, such as the Moon, an aqueduct, a volcano, or a ship at sea.
-subject is what to draw when in_the_room is false. Leave subject empty when in_the_room is true.`,
-		oneLine(topic.Title), oneLine(topic.Summary), oneLine(topic.WhyReal), oneLine(topic.WhatToNotice))
+Decide whether the lesson activity is one ordinary object already in the child's hands, so a picture would replace looking at it.
+Answer JSON only: {"in_their_hands": true or false, "subject": "a short noun phrase"}
+Set in_their_hands true only when the activity itself is that object: a puddle they are standing over, a shadow they are making, a spoon they are holding, or their own hands. Leave subject empty in that case.
+Set in_their_hands false for every other topic. Things they might notice outside, in the sky, in the body, in a machine, or in a story are drawings. The Moon, rain, a heart, a train, a bird, a gear, a volcano, and a ship are drawings.
+subject is what to draw when in_their_hands is false.`,
+		oneLine(topic.Title), oneLine(topic.Summary), oneLine(topic.WhyReal), oneLine(topic.WhatToNotice), oneLine(activity))
 }
 
 // ParseDecision reads the model's JSON. A markdown fence around the object is ignored.
@@ -115,13 +116,13 @@ func ParseDecision(text string) (Decision, error) {
 	text = strings.TrimSuffix(text, "```")
 	text = strings.TrimSpace(text)
 	var wire struct {
-		InRoom  bool   `json:"in_the_room"`
+		InHands bool   `json:"in_their_hands"`
 		Subject string `json:"subject"`
 	}
 	if err := json.Unmarshal([]byte(text), &wire); err != nil {
 		return Decision{}, fmt.Errorf("decode drawing decision: %w", err)
 	}
-	return Decision{InRoom: wire.InRoom, Subject: cleanSubject(wire.Subject)}, nil
+	return Decision{InRoom: wire.InHands, Subject: cleanSubject(wire.Subject)}, nil
 }
 
 func cleanSubject(value string) string {

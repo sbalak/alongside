@@ -6,7 +6,7 @@ import (
 )
 
 func TestParseDecision(t *testing.T) {
-	got, err := ParseDecision("```json\n{\"in_the_room\": false, \"subject\": \"the Moon\"}\n```")
+	got, err := ParseDecision("```json\n{\"in_their_hands\": false, \"subject\": \"the Moon\"}\n```")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -14,7 +14,7 @@ func TestParseDecision(t *testing.T) {
 		t.Fatalf("decision = %+v", got)
 	}
 
-	room, err := ParseDecision(`{"in_the_room": true, "subject": ""}`)
+	room, err := ParseDecision(`{"in_their_hands": true, "subject": ""}`)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,7 +13,7 @@ import { useTheme } from '@/lib/theme/provider';
 
 const LOADING_LINES = [
   'Gathering a calm reading guide…',
-  'Sketching a quiet ink drawing…',
+  'Leaving space on the page…',
   'Choosing words you can say aloud…',
   'Shaping questions worth wondering…',
   'Almost ready — still writing quietly…',

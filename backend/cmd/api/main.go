@@ -33,6 +33,7 @@ func main() {
 	}
 
 	logger := newLogger(cfg.LogLevel)
+	slog.SetDefault(logger)
 	mailer, err := mail.NewSender(cfg.EmailProvider, cfg.ResendAPIKey, cfg.EmailFrom)
 	if err != nil {
 		logger.Error("mail configuration", "err", err.Error())

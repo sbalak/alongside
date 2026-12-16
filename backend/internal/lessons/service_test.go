@@ -238,7 +238,7 @@ func TestContentOffWritesANewRevisionInsideTheYear(t *testing.T) {
 
 type failPlan struct{}
 
-func (failPlan) Plan(context.Context, topics.Topic) (drawings.Decision, error) {
+func (failPlan) Plan(context.Context, topics.Topic, string) (drawings.Decision, error) {
 	return drawings.Decision{}, errors.New("drawing model down")
 }
 

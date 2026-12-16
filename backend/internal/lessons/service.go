@@ -213,13 +213,34 @@ func (s *Service) withDrawing(ctx context.Context, topic topics.Topic, result Re
 	if fresh, err := s.topics.TopicByID(ctx, topic.ID); err == nil {
 		topic = fresh
 	}
-	png, err := s.ink.Ensure(ctx, topic)
+	png, err := s.ink.Ensure(ctx, topic, activityNote(result.Lesson.Content.Activity))
 	if err != nil {
-		slog.Warn("ink drawing", "topic", topic.ID, "err", err.Error())
+		slog.Warn("ink drawing", "topic", topic.ID, "outcome", "failed", "err", err.Error())
 		return result
 	}
 	result.DrawingPNG = png
 	return result
+}
+
+func activityNote(activity Activity) string {
+	parts := []string{
+		activity.Name,
+		strings.Join(activity.Materials, ", "),
+		strings.Join(activity.Steps, " "),
+		activity.WhatToNotice,
+	}
+	var kept []string
+	for _, part := range parts {
+		part = strings.Join(strings.Fields(part), " ")
+		if part != "" {
+			kept = append(kept, part)
+		}
+	}
+	note := strings.Join(kept, ". ")
+	if len(note) > 500 {
+		note = note[:500]
+	}
+	return note
 }
 
 func staleResult(cached TopicLesson) Result {
