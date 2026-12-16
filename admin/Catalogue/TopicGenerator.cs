@@ -303,6 +303,8 @@ public sealed class TopicGenerator(
 
             New drafts:
             {drafts.ToString().TrimEnd()}
+
+            Return JSON only, using the duplicateNewIndexes array from the instructions.
             """,
             800,
             cancellationToken);
@@ -334,6 +336,13 @@ public sealed class TopicGenerator(
         {
             throw new InvalidOperationException(
                 "Azure OpenAI is not configured. Set Catalogue:Ai:ApiKey, Catalogue:Ai:Model, and Catalogue:Ai:BaseUrl in appsettings.overrides.json.");
+        }
+
+        // json_object is rejected unless the input itself contains the word "json".
+        // The instructions field is not scanned.
+        if (!input.Contains("json", StringComparison.OrdinalIgnoreCase))
+        {
+            input = input.TrimEnd() + "\n\nRespond with JSON only.";
         }
 
         var payload = JsonSerializer.Serialize(new Dictionary<string, object?>
