@@ -1,14 +1,14 @@
 :root {
-  --bg: #e9eef2;
-  --bg-deep: #dde5eb;
-  --text: #15202b;
-  --muted: #5a6b78;
-  --accent: #1f4d45;
-  --accent-text: #f2f7f5;
-  --field: #dce5eb;
-  --border: #b8c6d0;
+  --bg: #f4f1ea;
+  --bg-deep: #ebe6dc;
+  --text: #1c1917;
+  --muted: #6b6560;
+  --accent: #1c1917;
+  --accent-text: #f4f1ea;
+  --field: #ebe6dc;
+  --border: #d6d0c6;
   --danger: #8b3a3a;
-  --card: #f4f7f9;
+  --card: #faf8f4;
 }
 
 * {
@@ -129,7 +129,7 @@ select,
 input[type="text"],
 input[type="number"] {
   border: 1px solid var(--border);
-  background: #fff;
+  background: var(--card);
   border-radius: 8px;
   padding: 8px 10px;
   min-height: 40px;
@@ -200,7 +200,7 @@ th {
 }
 
 .badge.approved {
-  background: #e7f3ef;
+  background: #e7e2d6;
 }
 
 .badge.rejected {
@@ -236,8 +236,8 @@ th {
 }
 
 .env-banner.env-local {
-  background: #1f4d45;
-  color: #f2f7f5;
+  background: #1c1917;
+  color: #f4f1ea;
 }
 
 .env-banner.env-prod {

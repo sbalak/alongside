@@ -39,7 +39,7 @@ function RootStack() {
         <meta name="description" content={brand.description} />
         <meta property="og:site_name" content={brand.shortName} />
         <meta property="og:description" content={brand.description} />
-        <meta name="theme-color" content={colors.accent} />
+        <meta name="theme-color" content={colors.background} />
       </Head>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
       <Stack

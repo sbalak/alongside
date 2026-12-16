@@ -13,7 +13,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E9EEF2",
+        "backgroundColor": "#F4F1EA",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -24,8 +24,8 @@
       "output": "single",
       "name": "With Me",
       "lang": "en",
-      "backgroundColor": "#E9EEF2",
-      "themeColor": "#1F4D45",
+      "backgroundColor": "#F4F1EA",
+      "themeColor": "#F4F1EA",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -33,7 +33,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#E9EEF2",
+          "backgroundColor": "#F4F1EA",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 180,
           "resizeMode": "contain"

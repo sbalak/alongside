@@ -1,33 +1,32 @@
 import { Platform, type TextStyle } from 'react-native';
 
 /**
- * Mist & pine — cool paper, deep ink, quiet forest accent.
- * Deliberately not cream/terracotta and not purple-indigo.
+ * Warm paper and ink. Chrome stays neutral; hue is reserved for status.
  */
 export const lightColors = {
-  background: '#E9EEF2',
-  backgroundDeep: '#DDE5EB',
-  text: '#15202B',
-  textMuted: '#5A6B78',
-  divider: '#C9D4DC',
-  field: '#DCE5EB',
-  fieldBorder: '#B8C6D0',
-  accent: '#1F4D45',
-  accentText: '#F2F7F5',
-  brandMark: '#1F4D45',
+  background: '#F4F1EA',
+  backgroundDeep: '#EBE6DC',
+  text: '#1C1917',
+  textMuted: '#6B6560',
+  divider: '#D6D0C6',
+  field: '#EBE6DC',
+  fieldBorder: '#C9C2B6',
+  accent: '#1C1917',
+  accentText: '#F4F1EA',
+  brandMark: '#1C1917',
 } as const;
 
 export const darkColors = {
-  background: '#12181F',
-  backgroundDeep: '#0C1117',
-  text: '#E4EBF0',
-  textMuted: '#8FA0AE',
-  divider: '#2A3540',
-  field: '#1A232C',
-  fieldBorder: '#3A4754',
-  accent: '#7EB8A8',
-  accentText: '#0C1117',
-  brandMark: '#7EB8A8',
+  background: '#1C1917',
+  backgroundDeep: '#141210',
+  text: '#F4F1EA',
+  textMuted: '#A39A90',
+  divider: '#3F3832',
+  field: '#2A2521',
+  fieldBorder: '#4A433C',
+  accent: '#F4F1EA',
+  accentText: '#1C1917',
+  brandMark: '#F4F1EA',
 } as const;
 
 export type Palette = {

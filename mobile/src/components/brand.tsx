@@ -4,7 +4,7 @@ import { brand } from '@/lib/brand';
 import { useTheme } from '@/lib/theme/provider';
 
 /**
- * Wordmark: stacked “With” + italic “Me” with a pine accent tick on hero.
+ * Wordmark: stacked “With” + italic “Me” with a short ink tick on hero.
  * Use size="nav" in chrome; hero on welcome / splash.
  */
 export function BrandMark({ size = 'hero' }: { size?: 'hero' | 'nav' }) {
