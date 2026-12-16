@@ -85,6 +85,16 @@ func (p *Pool) QueryContext(ctx context.Context, query string, args ...any) (*sq
 	return db.QueryContext(ctx, query, args...)
 }
 
+// Conn returns a dedicated connection. The caller must close it.
+// A session lock has to stay on this connection until it is released.
+func (p *Pool) Conn(ctx context.Context) (*sql.Conn, error) {
+	db, err := p.ready(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return db.Conn(ctx)
+}
+
 // QueryRowContext runs a single-row query on a live connection.
 func (p *Pool) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
 	db, err := p.ready(ctx)

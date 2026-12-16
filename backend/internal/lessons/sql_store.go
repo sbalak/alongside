@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 )
@@ -12,6 +13,7 @@ import (
 type sqlDB interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	Conn(ctx context.Context) (*sql.Conn, error)
 }
 
 // SQLStore persists TopicLessons in SQL Server.
@@ -73,6 +75,42 @@ func (s *SQLStore) Insert(ctx context.Context, lesson TopicLesson) (TopicLesson,
 		return TopicLesson{}, err
 	}
 	return lesson, nil
+}
+
+// WithLock holds an exclusive SQL Server application lock for key until fn returns.
+// The lock is on one connection, so a second API instance waits instead of generating again.
+func (s *SQLStore) WithLock(ctx context.Context, key string, fn func(context.Context) error) error {
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+
+	var code int
+	err = conn.QueryRowContext(ctx, `
+		DECLARE @result int;
+		EXEC @result = sp_getapplock
+			@Resource = @p1,
+			@LockMode = 'Exclusive',
+			@LockOwner = 'Session',
+			@LockTimeout = 75000;
+		SELECT @result;
+	`, key).Scan(&code)
+	if err != nil {
+		return err
+	}
+	if code < 0 {
+		return fmt.Errorf("lesson generation is already in progress")
+	}
+
+	defer func() {
+		releaseCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_, _ = conn.ExecContext(releaseCtx, `
+			EXEC sp_releaseapplock @Resource = @p1, @LockOwner = 'Session';
+		`, key)
+	}()
+	return fn(ctx)
 }
 
 func (s *SQLStore) ContentOffCount(ctx context.Context, lessonID string) (int, error) {

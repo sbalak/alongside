@@ -11,6 +11,7 @@ type MemoryStore struct {
 	mu         sync.Mutex
 	byID       map[string]TopicLesson
 	contentOff map[string]int
+	keyMu      sync.Map
 }
 
 func NewMemoryStore() *MemoryStore {
@@ -50,6 +51,21 @@ func (m *MemoryStore) Insert(_ context.Context, lesson TopicLesson) (TopicLesson
 	lesson.ID = strings.ToLower(strings.TrimSpace(lesson.ID))
 	m.byID[lesson.ID] = lesson
 	return lesson, nil
+}
+
+// WithLock serializes generations for one key. Different keys can run together.
+func (m *MemoryStore) WithLock(ctx context.Context, key string, fn func(context.Context) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	value, _ := m.keyMu.LoadOrStore(key, &sync.Mutex{})
+	mu := value.(*sync.Mutex)
+	mu.Lock()
+	defer mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return fn(ctx)
 }
 
 func (m *MemoryStore) ContentOffCount(_ context.Context, lessonID string) (int, error) {

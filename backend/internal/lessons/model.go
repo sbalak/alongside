@@ -171,6 +171,8 @@ type Store interface {
 	GetByID(ctx context.Context, lessonID string) (TopicLesson, bool, error)
 	Insert(ctx context.Context, lesson TopicLesson) (TopicLesson, error)
 	ContentOffCount(ctx context.Context, lessonID string) (int, error)
+	// WithLock runs fn while excluding other generations of the same key, including on another API instance.
+	WithLock(ctx context.Context, key string, fn func(context.Context) error) error
 }
 
 // OpenOptions chooses which revision a parent sees.

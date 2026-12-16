@@ -3,6 +3,7 @@ package lessons
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -132,6 +133,77 @@ func TestPinnedLessonStaysAfterANewerRevision(t *testing.T) {
 	if current.Lesson.ID != latest.Lesson.ID || current.NewerAvailable {
 		t.Fatalf("prefer current should open the latest revision, got %+v", current.Lesson.ID)
 	}
+}
+
+func TestOverlappingOpensShareOneRevision(t *testing.T) {
+	store := NewMemoryStore()
+	release := make(chan struct{})
+	entered := make(chan struct{})
+	gen := &gateGenerator{inner: MockGenerator{}, entered: entered, release: release}
+	svc := NewService(store, stubTopics{topic: sampleTopic()}, gen, "v1")
+
+	var first, second Result
+	var firstErr, secondErr error
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		first, firstErr = svc.GetOrGenerate(context.Background(), sampleTopic().ID, "en", OpenOptions{})
+	}()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("generation did not start")
+	}
+	go func() {
+		defer wg.Done()
+		second, secondErr = svc.GetOrGenerate(context.Background(), sampleTopic().ID, "en", OpenOptions{})
+	}()
+	time.Sleep(30 * time.Millisecond)
+	gen.mu.Lock()
+	callsWhileFirstRuns := gen.calls
+	gen.mu.Unlock()
+	close(release)
+	wg.Wait()
+
+	if firstErr != nil || secondErr != nil {
+		t.Fatalf("opens: %v %v", firstErr, secondErr)
+	}
+	if callsWhileFirstRuns != 1 {
+		t.Fatalf("second open called the model while the first was still writing, calls=%d", callsWhileFirstRuns)
+	}
+	if gen.calls != 1 || first.Lesson.ID == "" || first.Lesson.ID != second.Lesson.ID || !second.FromCache {
+		t.Fatalf("expected one shared revision, calls=%d first=%s second=%s cache=%v", gen.calls, first.Lesson.ID, second.Lesson.ID, second.FromCache)
+	}
+}
+
+type gateGenerator struct {
+	mu      sync.Mutex
+	calls   int
+	entered chan struct{}
+	release chan struct{}
+	once    sync.Once
+	inner   LessonGenerator
+}
+
+func (g *gateGenerator) ProviderName() string { return "gate" }
+
+func (g *gateGenerator) ModelName() string { return "gate-model" }
+
+func (g *gateGenerator) GenerateLesson(ctx context.Context, input GenerationInput) (Content, error) {
+	g.mu.Lock()
+	g.calls++
+	n := g.calls
+	g.mu.Unlock()
+	if n == 1 {
+		g.once.Do(func() { close(g.entered) })
+		select {
+		case <-g.release:
+		case <-ctx.Done():
+			return Content{}, ctx.Err()
+		}
+	}
+	return g.inner.GenerateLesson(ctx, input)
 }
 
 func TestContentOffWritesANewRevisionInsideTheYear(t *testing.T) {

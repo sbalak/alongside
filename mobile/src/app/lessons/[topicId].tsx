@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, TextButton } from '@/components/form';
@@ -76,6 +76,9 @@ function LessonReaderBody() {
   const [savedReflection, setSavedReflection] = useState<TopicActionType | null>(null);
   const [reflectionSaved, setReflectionSaved] = useState(false);
 
+  const startedKey = useRef<string | null>(null);
+  const requestKey = `${topicId ?? ''}:${child?.id ?? ''}:${preferCurrent ? '1' : '0'}`;
+
   const load = useCallback(async () => {
     if (!topicId) return;
     setLoading(true);
@@ -93,14 +96,20 @@ function LessonReaderBody() {
   useEffect(() => {
     let cancelled = false;
     void Promise.resolve().then(() => {
-      if (!cancelled) {
-        void load();
+      if (cancelled || startedKey.current === requestKey) {
+        return;
       }
+      startedKey.current = requestKey;
+      void load().finally(() => {
+        if (startedKey.current === requestKey) {
+          startedKey.current = null;
+        }
+      });
     });
     return () => {
       cancelled = true;
     };
-  }, [load]);
+  }, [load, requestKey]);
 
   const markExplored = async () => {
     if (!child || !topicId || marking || marked) return;

@@ -88,6 +88,17 @@ func (s *Service) GetOrGenerate(ctx context.Context, topicID, locale string, opt
 		}
 	}
 
+	var out Result
+	err = s.store.WithLock(ctx, lessonLockKey(topic.ID, topic.AgeWindow, locale), func(ctx context.Context) error {
+		var lockErr error
+		out, lockErr = s.generateCurrent(ctx, topic, locale)
+		return lockErr
+	})
+	return out, err
+}
+
+// generateCurrent returns the saved revision or writes one. The caller holds the lesson lock.
+func (s *Service) generateCurrent(ctx context.Context, topic topics.Topic, locale string) (Result, error) {
 	now := s.now()
 	cached, found, err := s.store.Latest(ctx, topic.ID, topic.AgeWindow, locale)
 	if err != nil {
@@ -141,24 +152,32 @@ func (s *Service) Refresh(ctx context.Context, topicID, locale string) (Result, 
 	if err != nil {
 		return Result{}, ErrNotFound
 	}
-	content, err := s.generator.GenerateLesson(ctx, GenerationInput{
-		Topic:         topic,
-		AgeBand:       topic.AgeWindow,
-		Locale:        locale,
-		PromptVersion: s.promptVersion,
+	var out Result
+	err = s.store.WithLock(ctx, lessonLockKey(topic.ID, topic.AgeWindow, locale), func(ctx context.Context) error {
+		content, genErr := s.generator.GenerateLesson(ctx, GenerationInput{
+			Topic:         topic,
+			AgeBand:       topic.AgeWindow,
+			Locale:        locale,
+			PromptVersion: s.promptVersion,
+		})
+		if genErr != nil {
+			return genErr
+		}
+		if genErr = content.Validate(); genErr != nil {
+			return genErr
+		}
+		stored, genErr := s.insert(ctx, topic, locale, content, s.now())
+		if genErr != nil {
+			return genErr
+		}
+		out = Result{Lesson: stored, FromCache: false}
+		return nil
 	})
-	if err != nil {
-		return Result{}, err
-	}
-	if err := content.Validate(); err != nil {
-		return Result{}, err
-	}
-	now := s.now()
-	stored, err := s.insert(ctx, topic, locale, content, now)
-	if err != nil {
-		return Result{}, err
-	}
-	return Result{Lesson: stored, FromCache: false}, nil
+	return out, err
+}
+
+func lessonLockKey(topicID, ageBand, locale string) string {
+	return "lesson:" + strings.ToLower(strings.TrimSpace(topicID)) + ":" + strings.TrimSpace(ageBand) + ":" + strings.TrimSpace(locale)
 }
 
 func (s *Service) insert(ctx context.Context, topic topics.Topic, locale string, content Content, now time.Time) (TopicLesson, error) {
