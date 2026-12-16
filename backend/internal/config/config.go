@@ -51,7 +51,12 @@ type Config struct {
 	// AIModel is the model name for openai, or the deployment name for azure_openai.
 	AIModel string
 	// AIBaseURL is the Azure endpoint base, for example https://<resource>.services.ai.azure.com/openai/v1.
-	AIBaseURL                  string
+	AIBaseURL string
+	// ImageAPIKey, ImageModel, and ImageBaseURL are a separate Foundry resource for ink drawings.
+	// ImageBaseURL has no /images/generations suffix. All three stay empty until drawings are configured.
+	ImageAPIKey                string
+	ImageModel                 string
+	ImageBaseURL               string
 	LessonPromptVersion        string
 	LessonMaxAgeMonths         int
 	LessonFeedbackRefreshCount int
@@ -91,6 +96,9 @@ func Load() (Config, error) {
 		AIAPIKey:                   os.Getenv("AI_API_KEY"),
 		AIModel:                    strings.TrimSpace(os.Getenv("AI_MODEL")),
 		AIBaseURL:                  strings.TrimSpace(os.Getenv("AI_BASE_URL")),
+		ImageAPIKey:                os.Getenv("IMAGE_API_KEY"),
+		ImageModel:                 strings.TrimSpace(os.Getenv("IMAGE_MODEL")),
+		ImageBaseURL:               imageBaseURL(os.Getenv("IMAGE_BASE_URL")),
 		LessonPromptVersion:        getenv("LESSON_PROMPT_VERSION", "v1"),
 		LessonMaxAgeMonths:         getenvInt("LESSON_MAX_AGE_MONTHS", 12),
 		LessonFeedbackRefreshCount: getenvInt("LESSON_FEEDBACK_REFRESH_COUNT", 5),
@@ -118,7 +126,10 @@ func (c Config) ValidateForAPI() error {
 	if err := c.validateAuth(); err != nil {
 		return err
 	}
-	return c.validateAI()
+	if err := c.validateAI(); err != nil {
+		return err
+	}
+	return c.validateImage()
 }
 
 func (c Config) validateAuth() error {
@@ -162,6 +173,25 @@ func (c Config) validateAI() error {
 	default:
 		return fmt.Errorf("AI_PROVIDER must be mock, openai, or azure_openai")
 	}
+}
+
+// validateImage allows drawings to stay unconfigured. A partial set fails startup
+// so a missing key is not discovered on the first picture request.
+func (c Config) validateImage() error {
+	if c.ImageAPIKey == "" && c.ImageModel == "" && c.ImageBaseURL == "" {
+		return nil
+	}
+	if c.ImageAPIKey == "" || c.ImageModel == "" || c.ImageBaseURL == "" {
+		return fmt.Errorf("IMAGE_API_KEY, IMAGE_BASE_URL and IMAGE_MODEL are required when image generation is configured")
+	}
+	return nil
+}
+
+// imageBaseURL stores the Foundry base. A pasted /images/generations URL is trimmed to that base.
+func imageBaseURL(raw string) string {
+	base := strings.TrimRight(strings.TrimSpace(raw), "/")
+	base = strings.TrimSuffix(base, "/images/generations")
+	return strings.TrimRight(base, "/")
 }
 
 // validateDatabase checks the authentication mode once a database is configured.

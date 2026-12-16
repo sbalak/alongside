@@ -37,6 +37,12 @@ func (g *AzureResponsesGenerator) ProviderName() string { return "azure_openai" 
 
 func (g *AzureResponsesGenerator) ModelName() string { return g.Model }
 
+// reasoningModel reports deployment names that think inside max_output_tokens.
+func reasoningModel(model string) bool {
+	name := strings.ToLower(strings.TrimSpace(model))
+	return strings.Contains(name, "gpt-5") || strings.Contains(name, "gpt-6")
+}
+
 func (g *AzureResponsesGenerator) GenerateLesson(ctx context.Context, input GenerationInput) (Content, error) {
 	if strings.TrimSpace(g.APIKey) == "" || strings.TrimSpace(g.BaseURL) == "" || strings.TrimSpace(g.Model) == "" {
 		return Content{}, errors.New("azure ai is not fully configured")
@@ -68,6 +74,10 @@ func (g *AzureResponsesGenerator) callOnce(ctx context.Context, input Generation
 		"text": map[string]any{
 			"format": map[string]string{"type": "json_object"},
 		},
+	}
+	// gpt-5 and gpt-6 spend max_output_tokens on reasoning. Low effort leaves room for the lesson JSON.
+	if reasoningModel(g.Model) {
+		payload["reasoning"] = map[string]string{"effort": "low"}
 	}
 
 	body, err := json.Marshal(payload)

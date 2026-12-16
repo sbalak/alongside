@@ -56,16 +56,19 @@ func testInput() GenerationInput {
 func TestAzureResponsesGeneratorSendsDeploymentAndParsesOutput(t *testing.T) {
 	const apiKey = "test-key-not-real"
 	var gotPath, gotKey, gotModel string
+	var gotReasoning bool
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotPath = r.URL.Path
 		gotKey = r.Header.Get("api-key")
 		body, _ := io.ReadAll(r.Body)
 		var payload struct {
-			Model string `json:"model"`
+			Model     string          `json:"model"`
+			Reasoning json.RawMessage `json:"reasoning"`
 		}
 		_ = json.Unmarshal(body, &payload)
 		gotModel = payload.Model
+		gotReasoning = len(payload.Reasoning) > 0
 
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"status":"completed","output":[{"type":"reasoning","content":[]},{"type":"message","content":[{"type":"output_text","text":`+quoteJSON(validLessonJSON)+`}]}]}`)
@@ -86,8 +89,38 @@ func TestAzureResponsesGeneratorSendsDeploymentAndParsesOutput(t *testing.T) {
 	if gotModel != "gpt-4.1" {
 		t.Fatalf("model = %q, want deployment name", gotModel)
 	}
+	if gotReasoning {
+		t.Fatal("gpt-4.1 must not send a reasoning effort")
+	}
 	if content.Title != "Why does our heart beat?" {
 		t.Fatalf("title = %q", content.Title)
+	}
+}
+
+func TestAzureResponsesGeneratorSetsLowReasoningForGPT5(t *testing.T) {
+	var gotEffort string
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		var payload struct {
+			Reasoning struct {
+				Effort string `json:"effort"`
+			} `json:"reasoning"`
+		}
+		_ = json.Unmarshal(body, &payload)
+		gotEffort = payload.Reasoning.Effort
+
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":`+quoteJSON(validLessonJSON)+`}]}]}`)
+	}))
+	defer server.Close()
+
+	gen := NewAzureResponsesGenerator(server.URL+"/openai/v1", "test-key-not-real", "gpt-5.6-terra")
+	if _, err := gen.GenerateLesson(context.Background(), testInput()); err != nil {
+		t.Fatalf("GenerateLesson: %v", err)
+	}
+	if gotEffort != "low" {
+		t.Fatalf("reasoning effort = %q, want low", gotEffort)
 	}
 }
 

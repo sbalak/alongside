@@ -119,6 +119,55 @@ func TestValidateForAPIAllowsNoneEmailInProduction(t *testing.T) {
 	}
 }
 
+func TestImageSettingsStayOptional(t *testing.T) {
+	t.Setenv("IMAGE_API_KEY", "")
+	t.Setenv("IMAGE_MODEL", "")
+	t.Setenv("IMAGE_BASE_URL", "")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.ValidateForAPI(); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ImageModel != "" || cfg.ImageBaseURL != "" || cfg.ImageAPIKey != "" {
+		t.Fatal("unset image settings must stay empty")
+	}
+}
+
+func TestImageSettingsRequireAllThree(t *testing.T) {
+	t.Setenv("IMAGE_API_KEY", "")
+	t.Setenv("IMAGE_MODEL", "gpt-image-1.5")
+	t.Setenv("IMAGE_BASE_URL", "")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.ValidateForAPI(); err == nil {
+		t.Fatal("a model without a key and base URL must be rejected")
+	}
+}
+
+func TestImageBaseURLDropsGenerationsPath(t *testing.T) {
+	t.Setenv("IMAGE_API_KEY", "test-key-not-real")
+	t.Setenv("IMAGE_MODEL", "gpt-image-1.5")
+	t.Setenv("IMAGE_BASE_URL", "https://alongside-image-resource.services.ai.azure.com/openai/v1/images/generations")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.ValidateForAPI(); err != nil {
+		t.Fatal(err)
+	}
+	const want = "https://alongside-image-resource.services.ai.azure.com/openai/v1"
+	if cfg.ImageBaseURL != want {
+		t.Fatalf("ImageBaseURL = %q", cfg.ImageBaseURL)
+	}
+	if cfg.ImageModel != "gpt-image-1.5" {
+		t.Fatalf("ImageModel = %q", cfg.ImageModel)
+	}
+}
+
 func TestValidateForAPIRequiresResendCredentials(t *testing.T) {
 	cfg := Config{
 		AppEnv:        "production",
