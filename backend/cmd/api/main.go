@@ -10,6 +10,7 @@ import (
 
 	"github.com/sbalak/alongside/backend/internal/config"
 	"github.com/sbalak/alongside/backend/internal/database"
+	"github.com/sbalak/alongside/backend/internal/drawings"
 	"github.com/sbalak/alongside/backend/internal/family"
 	"github.com/sbalak/alongside/backend/internal/http/handlers"
 	"github.com/sbalak/alongside/backend/internal/http/middleware"
@@ -63,6 +64,20 @@ func main() {
 		}
 		lessonSvc = lessons.NewService(lessons.NewSQLStore(db), topicStore, generator, cfg.LessonPromptVersion)
 		lessonSvc.SetRefreshPolicy(cfg.LessonMaxAgeMonths, cfg.LessonFeedbackRefreshCount)
+		if cfg.DrawingStorageAccount != "" {
+			blobs, err := drawings.NewAzureBlobs(cfg.DrawingStorageAccount, cfg.DrawingContainer)
+			if err != nil {
+				logger.Error("ink drawings", "err", err.Error())
+				os.Exit(1)
+			}
+			lessonSvc.SetDrawings(drawings.NewService(
+				topicStore,
+				drawings.NewPlanner(cfg.AIBaseURL, cfg.AIAPIKey, cfg.AIModel),
+				drawings.NewRenderer(cfg.ImageBaseURL, cfg.ImageAPIKey, cfg.ImageModel),
+				blobs,
+			))
+			logger.Info("ink drawings enabled", "account", cfg.DrawingStorageAccount, "container", cfg.DrawingContainer)
+		}
 		journalSvc = journal.NewService(journal.NewSQLStore(db), accounts)
 		logger.Info("database connected", "auth", cfg.SQLServerAuth)
 	} else {
@@ -76,7 +91,7 @@ func main() {
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      90 * time.Second,
+		WriteTimeout:      180 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 

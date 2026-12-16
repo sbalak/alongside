@@ -75,7 +75,7 @@ func (s *SQLStore) UpsertTopic(ctx context.Context, topic Topic, now time.Time) 
 func (s *SQLStore) ListActiveByWindow(ctx context.Context, ageWindow string) ([]Topic, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT CONVERT(varchar(36), Id), Slug, AgeWindow, LearningWorld, Subject, Title, Summary, WhyReal, WhatToNotice, IsActive,
-		       Status, GenerationProvider, GenerationModel, GeneratedAtUtc
+		       Status, GenerationProvider, GenerationModel, GeneratedAtUtc, InkDrawingStatus, InkDrawingBlob
 		FROM Topics
 		WHERE IsActive = 1 AND Status = @approved AND AgeWindow = @window
 		ORDER BY Slug`,
@@ -101,7 +101,7 @@ func (s *SQLStore) ListActiveByWindow(ctx context.Context, ageWindow string) ([]
 func (s *SQLStore) TopicByID(ctx context.Context, topicID string) (Topic, error) {
 	row := s.db.QueryRowContext(ctx, `
 		SELECT CONVERT(varchar(36), Id), Slug, AgeWindow, LearningWorld, Subject, Title, Summary, WhyReal, WhatToNotice, IsActive,
-		       Status, GenerationProvider, GenerationModel, GeneratedAtUtc
+		       Status, GenerationProvider, GenerationModel, GeneratedAtUtc, InkDrawingStatus, InkDrawingBlob
 		FROM Topics
 		WHERE Id = @id`, sql.Named("id", topicID))
 	t, err := scanTopic(row)
@@ -109,6 +109,30 @@ func (s *SQLStore) TopicByID(ctx context.Context, topicID string) (Topic, error)
 		return Topic{}, family.ErrNotFound
 	}
 	return t, err
+}
+
+func (s *SQLStore) SaveInkDrawing(ctx context.Context, topicID, status, blob string) error {
+	result, err := s.db.ExecContext(ctx, `
+		UPDATE Topics
+		SET InkDrawingStatus = @status,
+		    InkDrawingBlob = @blob,
+		    UpdatedAtUtc = SYSUTCDATETIME()
+		WHERE Id = @id`,
+		sql.Named("status", status),
+		sql.Named("blob", nullableString(blob)),
+		sql.Named("id", topicID),
+	)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return family.ErrNotFound
+	}
+	return nil
 }
 
 func (s *SQLStore) ListChildEvents(ctx context.Context, childID string) ([]Event, error) {
@@ -164,11 +188,11 @@ type scanner interface {
 
 func scanTopic(row scanner) (Topic, error) {
 	var t Topic
-	var whyReal, whatToNotice, provider, model sql.NullString
+	var whyReal, whatToNotice, provider, model, inkStatus, inkBlob sql.NullString
 	var generatedAt sql.NullTime
 	err := row.Scan(
 		&t.ID, &t.Slug, &t.AgeWindow, &t.LearningWorld, &t.Subject, &t.Title, &t.Summary, &whyReal, &whatToNotice, &t.IsActive,
-		&t.Status, &provider, &model, &generatedAt,
+		&t.Status, &provider, &model, &generatedAt, &inkStatus, &inkBlob,
 	)
 	if err != nil {
 		return Topic{}, err
@@ -181,6 +205,11 @@ func scanTopic(row scanner) (Topic, error) {
 	}
 	t.GenerationProvider = provider.String
 	t.GenerationModel = model.String
+	t.InkDrawingStatus = inkStatus.String
+	if t.InkDrawingStatus == "" {
+		t.InkDrawingStatus = InkPending
+	}
+	t.InkDrawingBlob = inkBlob.String
 	if generatedAt.Valid {
 		value := generatedAt.Time
 		t.GeneratedAt = &value

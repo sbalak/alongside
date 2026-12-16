@@ -147,6 +147,8 @@ type Result struct {
 	Stale          bool
 	Notice         string
 	NewerAvailable bool
+	// DrawingPNG is the topic's ink drawing when one is stored. It is empty when the real thing is in the room.
+	DrawingPNG []byte
 }
 
 // GenerationInput is the non-PII input passed to a LessonGenerator.

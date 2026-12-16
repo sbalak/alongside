@@ -29,6 +29,15 @@ const (
 	StatusRejected = "rejected"
 )
 
+const (
+	// InkPending means this topic has not been considered for a drawing yet.
+	InkPending = "pending"
+	// InkSkipped means the real thing is already in the room, so no drawing is stored.
+	InkSkipped = "skipped"
+	// InkStored means InkDrawingBlob names a private PNG for this topic.
+	InkStored = "stored"
+)
+
 // Topic is one catalogue item shared across all families.
 // Today only serves StatusApproved with IsActive true.
 type Topic struct {
@@ -46,6 +55,10 @@ type Topic struct {
 	GenerationProvider string
 	GenerationModel    string
 	GeneratedAt        *time.Time
+	// InkDrawingStatus is pending, skipped, or stored.
+	InkDrawingStatus string
+	// InkDrawingBlob is the private blob name when InkDrawingStatus is stored.
+	InkDrawingBlob string
 }
 
 // Event is a per-child suggestion or parent response on a topic.
@@ -77,4 +90,7 @@ type Store interface {
 	TopicByID(ctx context.Context, topicID string) (Topic, error)
 	ListChildEvents(ctx context.Context, childID string) ([]Event, error)
 	InsertEvent(ctx context.Context, event Event) error
+	// SaveInkDrawing records a one-time drawing decision for a topic.
+	// blob is empty unless status is InkStored.
+	SaveInkDrawing(ctx context.Context, topicID, status, blob string) error
 }

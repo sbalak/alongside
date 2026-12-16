@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, TextButton } from '@/components/form';
 import { RequireAuth } from '@/components/require-auth';
@@ -13,6 +13,7 @@ import { useTheme } from '@/lib/theme/provider';
 
 const LOADING_LINES = [
   'Gathering a calm reading guide…',
+  'Sketching a quiet ink drawing…',
   'Choosing words you can say aloud…',
   'Shaping questions worth wondering…',
   'Almost ready — still writing quietly…',
@@ -214,6 +215,15 @@ function LessonReaderBody() {
         <ErrorState message={problem} onRetry={() => void load()} primary />
       ) : c ? (
         <View style={styles.reader}>
+          {lesson?.drawing?.dataBase64 ? (
+            <Image
+              accessible
+              accessibilityLabel="Ink drawing for this topic"
+              source={{ uri: `data:${lesson.drawing.mediaType || 'image/png'};base64,${lesson.drawing.dataBase64}` }}
+              style={styles.drawing}
+              resizeMode="contain"
+            />
+          ) : null}
           {lesson?.newerAvailable ? (
             <TextButton
               label="A newer version is ready"
@@ -485,6 +495,12 @@ function LessonReaderBody() {
 const styles = StyleSheet.create({
   reader: {
     gap: 28,
+  },
+  drawing: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: 10,
+    backgroundColor: '#F4F1EA',
   },
   callout: {
     borderWidth: 1,

@@ -54,9 +54,13 @@ type Config struct {
 	AIBaseURL string
 	// ImageAPIKey, ImageModel, and ImageBaseURL are a separate Foundry resource for ink drawings.
 	// ImageBaseURL has no /images/generations suffix. All three stay empty until drawings are configured.
-	ImageAPIKey                string
-	ImageModel                 string
-	ImageBaseURL               string
+	ImageAPIKey  string
+	ImageModel   string
+	ImageBaseURL string
+	// DrawingStorageAccount is the private blob account for ink drawings.
+	// Empty skips drawings, including when the image model settings are present.
+	DrawingStorageAccount      string
+	DrawingContainer           string
 	LessonPromptVersion        string
 	LessonMaxAgeMonths         int
 	LessonFeedbackRefreshCount int
@@ -99,6 +103,8 @@ func Load() (Config, error) {
 		ImageAPIKey:                os.Getenv("IMAGE_API_KEY"),
 		ImageModel:                 strings.TrimSpace(os.Getenv("IMAGE_MODEL")),
 		ImageBaseURL:               imageBaseURL(os.Getenv("IMAGE_BASE_URL")),
+		DrawingStorageAccount:      strings.TrimSpace(os.Getenv("DRAWING_STORAGE_ACCOUNT")),
+		DrawingContainer:           drawingContainer(os.Getenv("DRAWING_CONTAINER")),
 		LessonPromptVersion:        getenv("LESSON_PROMPT_VERSION", "v1"),
 		LessonMaxAgeMonths:         getenvInt("LESSON_MAX_AGE_MONTHS", 12),
 		LessonFeedbackRefreshCount: getenvInt("LESSON_FEEDBACK_REFRESH_COUNT", 5),
@@ -178,13 +184,25 @@ func (c Config) validateAI() error {
 // validateImage allows drawings to stay unconfigured. A partial set fails startup
 // so a missing key is not discovered on the first picture request.
 func (c Config) validateImage() error {
-	if c.ImageAPIKey == "" && c.ImageModel == "" && c.ImageBaseURL == "" {
+	imageSet := c.ImageAPIKey != "" || c.ImageModel != "" || c.ImageBaseURL != ""
+	if c.DrawingStorageAccount != "" && (c.ImageAPIKey == "" || c.ImageModel == "" || c.ImageBaseURL == "") {
+		return fmt.Errorf("IMAGE_API_KEY, IMAGE_BASE_URL and IMAGE_MODEL are required when DRAWING_STORAGE_ACCOUNT is set")
+	}
+	if !imageSet {
 		return nil
 	}
 	if c.ImageAPIKey == "" || c.ImageModel == "" || c.ImageBaseURL == "" {
 		return fmt.Errorf("IMAGE_API_KEY, IMAGE_BASE_URL and IMAGE_MODEL are required when image generation is configured")
 	}
 	return nil
+}
+
+func drawingContainer(raw string) string {
+	name := strings.TrimSpace(raw)
+	if name == "" {
+		return "topic-drawings"
+	}
+	return name
 }
 
 // imageBaseURL stores the Foundry base. A pasted /images/generations URL is trimmed to that base.

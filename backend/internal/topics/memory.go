@@ -32,7 +32,25 @@ func (m *memoryStore) UpsertTopic(_ context.Context, topic Topic, _ time.Time) e
 	if topic.Status == "" {
 		topic.Status = StatusApproved
 	}
+	if prev, ok := m.byID[strings.ToLower(topic.ID)]; ok && topic.InkDrawingStatus == "" {
+		topic.InkDrawingStatus = prev.InkDrawingStatus
+		topic.InkDrawingBlob = prev.InkDrawingBlob
+	}
+	if topic.InkDrawingStatus == "" {
+		topic.InkDrawingStatus = InkPending
+	}
 	m.bySlug[topic.Slug] = topic.ID
+	m.byID[strings.ToLower(topic.ID)] = topic
+	return nil
+}
+
+func (m *memoryStore) SaveInkDrawing(_ context.Context, topicID, status, blob string) error {
+	topic, ok := m.byID[strings.ToLower(topicID)]
+	if !ok {
+		return family.ErrNotFound
+	}
+	topic.InkDrawingStatus = status
+	topic.InkDrawingBlob = blob
 	m.byID[strings.ToLower(topic.ID)] = topic
 	return nil
 }

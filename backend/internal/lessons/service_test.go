@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sbalak/alongside/backend/internal/drawings"
 	"github.com/sbalak/alongside/backend/internal/topics"
 )
 
@@ -232,5 +233,43 @@ func TestContentOffWritesANewRevisionInsideTheYear(t *testing.T) {
 	}
 	if again.Lesson.ID != next.Lesson.ID || !again.FromCache || gen.calls != 2 {
 		t.Fatalf("the new revision should stay until it is due, got id=%s calls=%d", again.Lesson.ID, gen.calls)
+	}
+}
+
+type failPlan struct{}
+
+func (failPlan) Plan(context.Context, topics.Topic) (drawings.Decision, error) {
+	return drawings.Decision{}, errors.New("drawing model down")
+}
+
+type noopRender struct{}
+
+func (noopRender) Render(context.Context, string) ([]byte, error) {
+	return nil, errors.New("should not render")
+}
+
+type noopBlobs struct{}
+
+func (noopBlobs) Put(context.Context, string, []byte) error { return errors.New("should not store") }
+
+func (noopBlobs) Get(context.Context, string) ([]byte, error) {
+	return nil, errors.New("should not read")
+}
+
+func TestLessonStillOpensWhenDrawingFails(t *testing.T) {
+	catalogue := topics.NewMemoryStore()
+	topic := sampleTopic()
+	if err := catalogue.UpsertTopic(context.Background(), topic, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	svc := NewService(NewMemoryStore(), catalogue, MockGenerator{}, "v1")
+	svc.SetDrawings(drawings.NewService(catalogue, failPlan{}, noopRender{}, noopBlobs{}))
+
+	res, err := svc.GetOrGenerate(context.Background(), topic.ID, "en", OpenOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Lesson.Content.Title == "" || len(res.DrawingPNG) != 0 {
+		t.Fatalf("lesson should open without a drawing, title=%q png=%d", res.Lesson.Content.Title, len(res.DrawingPNG))
 	}
 }

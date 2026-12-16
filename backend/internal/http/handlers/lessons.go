@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/base64"
 	"errors"
 	"net/http"
 	"time"
@@ -25,10 +26,16 @@ type lessonPayload struct {
 	Notice             string          `json:"notice,omitempty"`
 	NewerAvailable     bool            `json:"newerAvailable"`
 	Content            lessons.Content `json:"content"`
+	Drawing            *drawingPayload `json:"drawing,omitempty"`
+}
+
+type drawingPayload struct {
+	MediaType  string `json:"mediaType"`
+	DataBase64 string `json:"dataBase64"`
 }
 
 func lessonData(r lessons.Result) lessonPayload {
-	return lessonPayload{
+	payload := lessonPayload{
 		ID:                 r.Lesson.ID,
 		TopicID:            r.Lesson.TopicID,
 		AgeBand:            r.Lesson.AgeBand,
@@ -43,6 +50,13 @@ func lessonData(r lessons.Result) lessonPayload {
 		NewerAvailable:     r.NewerAvailable,
 		Content:            r.Lesson.Content,
 	}
+	if len(r.DrawingPNG) > 0 {
+		payload.Drawing = &drawingPayload{
+			MediaType:  "image/png",
+			DataBase64: base64.StdEncoding.EncodeToString(r.DrawingPNG),
+		}
+	}
+	return payload
 }
 
 func GetLesson(svc *lessons.Service, topicSvc *topics.Service) http.HandlerFunc {

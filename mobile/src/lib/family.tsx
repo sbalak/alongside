@@ -115,6 +115,10 @@ export type TopicLesson = {
   notice?: string;
   newerAvailable?: boolean;
   content: LessonContent;
+  drawing?: {
+    mediaType: string;
+    dataBase64: string;
+  };
 };
 
 export type JournalEntry = {

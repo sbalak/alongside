@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sbalak/alongside/backend/internal/drawings"
 	"github.com/sbalak/alongside/backend/internal/topics"
 )
 
@@ -27,6 +28,7 @@ type Service struct {
 	maxAgeMonths         int
 	feedbackRefreshCount int
 	now                  func() time.Time
+	ink                  *drawings.Service
 }
 
 func NewService(store Store, topicLookup TopicLookup, generator LessonGenerator, promptVersion string) *Service {
@@ -45,6 +47,11 @@ func NewService(store Store, topicLookup TopicLookup, generator LessonGenerator,
 		feedbackRefreshCount: defaultFeedbackRefreshCount,
 		now:                  func() time.Time { return time.Now().UTC() },
 	}
+}
+
+// SetDrawings attaches one-time ink drawings. Nil leaves lessons as text.
+func (s *Service) SetDrawings(ink *drawings.Service) {
+	s.ink = ink
 }
 
 // SetRefreshPolicy sets how old a current revision may be, and how many families
@@ -80,11 +87,11 @@ func (s *Service) GetOrGenerate(ctx context.Context, topicID, locale string, opt
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{
+			return s.withDrawing(ctx, topic, Result{
 				Lesson:         pinned,
 				FromCache:      true,
 				NewerAvailable: hasLatest && !strings.EqualFold(latest.ID, pinned.ID),
-			}, nil
+			}), nil
 		}
 	}
 
@@ -92,7 +99,11 @@ func (s *Service) GetOrGenerate(ctx context.Context, topicID, locale string, opt
 	err = s.store.WithLock(ctx, lessonLockKey(topic.ID, topic.AgeWindow, locale), func(ctx context.Context) error {
 		var lockErr error
 		out, lockErr = s.generateCurrent(ctx, topic, locale)
-		return lockErr
+		if lockErr != nil {
+			return lockErr
+		}
+		out = s.withDrawing(ctx, topic, out)
+		return nil
 	})
 	return out, err
 }
@@ -170,7 +181,7 @@ func (s *Service) Refresh(ctx context.Context, topicID, locale string) (Result, 
 		if genErr != nil {
 			return genErr
 		}
-		out = Result{Lesson: stored, FromCache: false}
+		out = s.withDrawing(ctx, topic, Result{Lesson: stored, FromCache: false})
 		return nil
 	})
 	return out, err
@@ -193,6 +204,22 @@ func (s *Service) insert(ctx context.Context, topic topics.Topic, locale string,
 		GenerationProvider: s.generator.ProviderName(),
 		GenerationModel:    s.generator.ModelName(),
 	})
+}
+
+func (s *Service) withDrawing(ctx context.Context, topic topics.Topic, result Result) Result {
+	if s.ink == nil {
+		return result
+	}
+	if fresh, err := s.topics.TopicByID(ctx, topic.ID); err == nil {
+		topic = fresh
+	}
+	png, err := s.ink.Ensure(ctx, topic)
+	if err != nil {
+		slog.Warn("ink drawing", "topic", topic.ID, "err", err.Error())
+		return result
+	}
+	result.DrawingPNG = png
+	return result
 }
 
 func staleResult(cached TopicLesson) Result {
