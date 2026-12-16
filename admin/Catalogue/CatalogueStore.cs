@@ -94,18 +94,29 @@ public sealed class CatalogueStore(IOptionsMonitor<CatalogueOptions> options)
         return rows;
     }
 
-    public async Task<IReadOnlyList<string>> ListTitlesAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TopicContent>> ListTopicContentAsync(CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(write: false, cancellationToken);
-        await using var command = new SqlCommand("SELECT Title FROM Topics", connection);
-        var titles = new List<string>();
+        await using var command = new SqlCommand(
+            """
+            SELECT Title, Subject, Summary, WhyReal, WhatToNotice
+            FROM Topics
+            ORDER BY Title
+            """,
+            connection);
+        var topics = new List<TopicContent>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
-            titles.Add(reader.GetString(0));
+            topics.Add(new TopicContent(
+                reader.GetString(0),
+                reader.GetString(1),
+                reader.GetString(2),
+                reader.IsDBNull(3) ? "" : reader.GetString(3),
+                reader.IsDBNull(4) ? "" : reader.GetString(4)));
         }
 
-        return titles;
+        return topics;
     }
 
     public async Task<Dictionary<string, int>> CountByWorldAsync(string ageWindow, CancellationToken cancellationToken)

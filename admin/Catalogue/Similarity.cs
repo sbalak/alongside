@@ -21,35 +21,93 @@ public static partial class Similarity
             return 0;
         }
 
-        var overlap = 0;
-        foreach (var token in left)
-        {
-            if (right.Contains(token))
-            {
-                overlap++;
-            }
-        }
-
-        return (double)overlap / (left.Count + right.Count - overlap);
+        return Jaccard(left, right);
     }
 
-    public static bool IsSimilarToExisting(string title, IEnumerable<string> existingTitles, double threshold = 0.72)
+    public static bool IsSimilarToExisting(string title, IEnumerable<string> existingTitles)
     {
-        var normalized = NormalizeTitle(title);
         foreach (var other in existingTitles)
         {
-            if (NormalizeTitle(other) == normalized)
-            {
-                return true;
-            }
-
-            if (TitleSimilarity(title, other) >= threshold)
+            if (IsSamePhenomenon(title, other))
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    public static bool IsSamePhenomenon(string title, string other)
+    {
+        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(other))
+        {
+            return false;
+        }
+
+        if (NormalizeTitle(title) == NormalizeTitle(other))
+        {
+            return true;
+        }
+
+        if (TitleSimilarity(title, other) >= 0.72)
+        {
+            return true;
+        }
+
+        var left = Tokens(title);
+        var right = Tokens(other);
+        if (left.Count == 0 || right.Count == 0)
+        {
+            return false;
+        }
+
+        var shorter = left.Count <= right.Count ? left : right;
+        var longer = left.Count <= right.Count ? right : left;
+        foreach (var token in shorter)
+        {
+            if (!longer.Contains(token))
+            {
+                return false;
+            }
+        }
+
+        return longer.Count - shorter.Count <= 2;
+    }
+
+    public static bool IsDuplicate(TopicContent candidate, IEnumerable<TopicContent> existing)
+    {
+        foreach (var other in existing)
+        {
+            if (IsSamePhenomenon(candidate.Title, other.Title) || ExplanationsMatch(candidate, other))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static bool ExplanationsMatch(TopicContent candidate, TopicContent other)
+    {
+        var left = Tokens(Explanation(candidate));
+        var right = Tokens(Explanation(other));
+        if (left.Count < 8 || right.Count < 8)
+        {
+            return false;
+        }
+
+        return Jaccard(left, right) >= 0.6;
+    }
+
+    public static string PhenomenonKey(string title)
+    {
+        var tokens = Tokens(title).OrderBy(token => token, StringComparer.Ordinal).ToArray();
+        if (tokens.Length == 0)
+        {
+            return NormalizeTitle(title);
+        }
+
+        return string.Join(' ', tokens);
     }
 
     public static string Slugify(string title, string ageWindow)
@@ -61,6 +119,24 @@ public static partial class Similarity
         }
 
         return $"{slug}-{ageWindow}";
+    }
+
+    private static string Explanation(TopicContent topic) =>
+        string.Join(' ', new[] { topic.Summary, topic.WhyReal, topic.WhatToNotice }.Where(part => !string.IsNullOrWhiteSpace(part)));
+
+    private static double Jaccard(HashSet<string> left, HashSet<string> right)
+    {
+        var overlap = 0;
+        foreach (var token in left)
+        {
+            if (right.Contains(token))
+            {
+                overlap++;
+            }
+        }
+
+        var union = left.Count + right.Count - overlap;
+        return union == 0 ? 0 : (double)overlap / union;
     }
 
     private static HashSet<string> Tokens(string title)
@@ -91,3 +167,5 @@ public static partial class Similarity
     [GeneratedRegex("[^a-z0-9]+", RegexOptions.CultureInvariant)]
     private static partial Regex NonSlug();
 }
+
+public readonly record struct TopicContent(string Title, string Subject, string Summary, string WhyReal, string WhatToNotice);
