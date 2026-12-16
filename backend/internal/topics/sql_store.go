@@ -114,7 +114,7 @@ func (s *SQLStore) TopicByID(ctx context.Context, topicID string) (Topic, error)
 func (s *SQLStore) ListChildEvents(ctx context.Context, childID string) ([]Event, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT CONVERT(varchar(36), Id), CONVERT(varchar(36), ChildId), CONVERT(varchar(36), TopicId),
-		       CONVERT(char(10), LocalDate, 23), EventType, ReasonNote, CreatedAtUtc
+		       CONVERT(char(10), LocalDate, 23), EventType, ReasonNote, CONVERT(varchar(36), LessonId), CreatedAtUtc
 		FROM ChildTopicEvents
 		WHERE ChildId = @child
 		ORDER BY CreatedAtUtc ASC`, sql.Named("child", childID))
@@ -127,7 +127,8 @@ func (s *SQLStore) ListChildEvents(ctx context.Context, childID string) ([]Event
 	for rows.Next() {
 		var ev Event
 		var note sql.NullString
-		if err := rows.Scan(&ev.ID, &ev.ChildID, &ev.TopicID, &ev.LocalDate, &ev.EventType, &note, &ev.CreatedAt); err != nil {
+		var lessonID sql.NullString
+		if err := rows.Scan(&ev.ID, &ev.ChildID, &ev.TopicID, &ev.LocalDate, &ev.EventType, &note, &lessonID, &ev.CreatedAt); err != nil {
 			return nil, err
 		}
 		ev.ID = strings.ToLower(strings.TrimSpace(ev.ID))
@@ -135,6 +136,7 @@ func (s *SQLStore) ListChildEvents(ctx context.Context, childID string) ([]Event
 		ev.TopicID = strings.ToLower(strings.TrimSpace(ev.TopicID))
 		ev.LocalDate = strings.TrimSpace(ev.LocalDate)
 		ev.ReasonNote = note.String
+		ev.LessonID = strings.ToLower(strings.TrimSpace(lessonID.String))
 		out = append(out, ev)
 	}
 	return out, rows.Err()
@@ -142,14 +144,15 @@ func (s *SQLStore) ListChildEvents(ctx context.Context, childID string) ([]Event
 
 func (s *SQLStore) InsertEvent(ctx context.Context, event Event) error {
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO ChildTopicEvents (Id, ChildId, TopicId, LocalDate, EventType, ReasonNote, CreatedAtUtc)
-		VALUES (@id, @child, @topic, @localDate, @type, @note, @now)`,
+		INSERT INTO ChildTopicEvents (Id, ChildId, TopicId, LocalDate, EventType, ReasonNote, LessonId, CreatedAtUtc)
+		VALUES (@id, @child, @topic, @localDate, @type, @note, @lesson, @now)`,
 		sql.Named("id", event.ID),
 		sql.Named("child", event.ChildID),
 		sql.Named("topic", event.TopicID),
 		sql.Named("localDate", event.LocalDate),
 		sql.Named("type", event.EventType),
 		sql.Named("note", nullableString(event.ReasonNote)),
+		sql.Named("lesson", nullableString(event.LessonID)),
 		sql.Named("now", event.CreatedAt),
 	)
 	return err

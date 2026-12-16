@@ -37,13 +37,14 @@ func PostTodayAction(svc *topics.Service) http.HandlerFunc {
 			TopicID     string `json:"topicId"`
 			Action      string `json:"action"`
 			ReasonNote  string `json:"reasonNote"`
+			LessonID    string `json:"lessonId"`
 			ShowAnother bool   `json:"showAnother"`
 		}
 		if err := readJSON(r, &body); err != nil {
 			response.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", "Please check the supplied details.")
 			return
 		}
-		suggestion, err := svc.RecordAction(r.Context(), parent.ID, r.PathValue("childId"), body.TopicID, body.Action, body.ReasonNote, body.ShowAnother)
+		suggestion, err := svc.RecordAction(r.Context(), parent.ID, r.PathValue("childId"), body.TopicID, body.Action, body.ReasonNote, body.LessonID, body.ShowAnother)
 		if err != nil {
 			writeFamilyError(w, err)
 			return

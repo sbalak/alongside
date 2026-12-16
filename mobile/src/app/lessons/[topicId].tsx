@@ -64,6 +64,10 @@ function LessonReaderBody() {
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [readMore, setReadMore] = useState(false);
+  const [preferCurrent, setPreferCurrent] = useState(false);
+  const [noted, setNoted] = useState(false);
+  const [noting, setNoting] = useState(false);
   const [marked, setMarked] = useState(false);
   const [marking, setMarking] = useState(false);
   const [awaitingReflection, setAwaitingReflection] = useState(false);
@@ -77,14 +81,14 @@ function LessonReaderBody() {
     setLoading(true);
     setProblem(null);
     try {
-      const data = await family.lesson(topicId);
+      const data = await family.lesson(topicId, child?.id, preferCurrent ? { current: true } : undefined);
       setLesson(data);
     } catch (error: unknown) {
       setProblem(error instanceof Error ? error.message : 'We could not prepare this lesson right now.');
     } finally {
       setLoading(false);
     }
-  }, [family, topicId]);
+  }, [child?.id, family, preferCurrent, topicId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -106,6 +110,7 @@ function LessonReaderBody() {
       await family.topicAction(child.id, {
         topicId,
         action: 'explored',
+        lessonId: lesson?.id,
         showAnother: false,
       });
       setMarked(true);
@@ -114,6 +119,25 @@ function LessonReaderBody() {
       setProblem(error instanceof Error ? error.message : 'Could not save explored state.');
     } finally {
       setMarking(false);
+    }
+  };
+
+  const noteOff = async () => {
+    if (!child || !topicId || !lesson || noting || noted) return;
+    setNoting(true);
+    setProblem(null);
+    try {
+      await family.topicAction(child.id, {
+        topicId,
+        action: 'content_off',
+        lessonId: lesson.id,
+        showAnother: false,
+      });
+      setNoted(true);
+    } catch (error: unknown) {
+      setProblem(error instanceof Error ? error.message : 'Could not save that note.');
+    } finally {
+      setNoting(false);
     }
   };
 
@@ -181,13 +205,44 @@ function LessonReaderBody() {
         <ErrorState message={problem} onRetry={() => void load()} primary />
       ) : c ? (
         <View style={styles.reader}>
-          <Text style={[type.bodyItalic, { color: colors.textMuted }]}>{c.learning_intention}</Text>
+          {lesson?.newerAvailable ? (
+            <TextButton
+              label="A newer version is ready"
+              icon="refresh-cw"
+              onPress={() => setPreferCurrent(true)}
+            />
+          ) : null}
 
           <View style={[styles.callout, { borderColor: colors.divider, backgroundColor: colors.field }]}>
             <Text style={type.label}>Start by asking aloud</Text>
             <Text style={[type.quote, styles.openingQuote]}>{c.opening_question}</Text>
             <Text style={[type.bodyItalic, { color: colors.textMuted }]}>{c.prediction_prompt}</Text>
           </View>
+
+          <View style={[styles.callout, { borderColor: colors.divider, backgroundColor: colors.field }]}>
+            <Text style={type.label}>Tiny activity · {c.activity.name}</Text>
+            {c.activity.materials.length > 0 ? (
+              <Text style={type.meta}>Materials: {c.activity.materials.join(', ')}</Text>
+            ) : null}
+            {c.activity.steps.map((step, idx) => (
+              <Text key={idx} style={type.body}>
+                {idx + 1}. {step}
+              </Text>
+            ))}
+            <Text style={[type.bodyItalic, { color: colors.textMuted }]}>
+              What to notice: {c.activity.what_to_notice}
+            </Text>
+          </View>
+
+          <TextButton
+            label={readMore ? 'Show less' : 'Read more'}
+            icon={readMore ? 'chevron-up' : 'chevron-down'}
+            onPress={() => setReadMore((open) => !open)}
+          />
+
+          {readMore ? (
+            <View style={styles.reader}>
+          <Text style={[type.bodyItalic, { color: colors.textMuted }]}>{c.learning_intention}</Text>
 
           <View style={styles.section}>
             <Text style={type.label}>Read aloud together</Text>
@@ -232,11 +287,6 @@ function LessonReaderBody() {
                 <Text style={type.emphasis}>
                   {idx + 1}. {q.question}
                 </Text>
-                {q.possible_child_responses.length > 0 ? (
-                  <Text style={[type.bodyItalic, { color: colors.textMuted, fontSize: 15, lineHeight: 22 }]}>
-                    They might say: {q.possible_child_responses.join(' · ')}
-                  </Text>
-                ) : null}
                 {q.parent_explanation ? <Text style={type.meta}>{q.parent_explanation}</Text> : null}
               </View>
             ))}
@@ -247,21 +297,6 @@ function LessonReaderBody() {
           <View style={styles.section}>
             <Text style={type.label}>Everyday connection</Text>
             <Text style={type.body}>{c.everyday_connection}</Text>
-          </View>
-
-          <View style={[styles.callout, { borderColor: colors.divider, backgroundColor: colors.field }]}>
-            <Text style={type.label}>Tiny activity · {c.activity.name}</Text>
-            {c.activity.materials.length > 0 ? (
-              <Text style={type.meta}>Materials: {c.activity.materials.join(', ')}</Text>
-            ) : null}
-            {c.activity.steps.map((step, idx) => (
-              <Text key={idx} style={type.body}>
-                {idx + 1}. {step}
-              </Text>
-            ))}
-            <Text style={[type.bodyItalic, { color: colors.textMuted }]}>
-              What to notice: {c.activity.what_to_notice}
-            </Text>
           </View>
 
           <View style={styles.section}>
@@ -324,6 +359,8 @@ function LessonReaderBody() {
               </Text>
             </View>
           ) : null}
+            </View>
+          ) : null}
 
           <View style={[styles.divider, { backgroundColor: colors.divider }]} />
 
@@ -339,6 +376,17 @@ function LessonReaderBody() {
                   />
                 ) : null}
                 <TextButton label="Record a memory" icon="edit-3" onPress={openRecordMemory} />
+                {noted ? (
+                  <Text style={type.meta} accessibilityLiveRegion="polite">
+                    Noted
+                  </Text>
+                ) : child ? (
+                  <TextButton
+                    label={noting ? 'Saving…' : 'Not quite right'}
+                    disabled={noting}
+                    onPress={() => void noteOff()}
+                  />
+                ) : null}
               </>
             ) : awaitingReflection ? (
               <View

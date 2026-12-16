@@ -8,32 +8,65 @@ import (
 
 // MemoryStore is an in-memory Store for unit tests.
 type MemoryStore struct {
-	mu      sync.Mutex
-	records map[string]TopicLesson
+	mu         sync.Mutex
+	byID       map[string]TopicLesson
+	contentOff map[string]int
 }
 
 func NewMemoryStore() *MemoryStore {
-	return &MemoryStore{records: make(map[string]TopicLesson)}
-}
-
-func cacheKey(topicID, ageBand, locale, promptVersion string) string {
-	return strings.ToLower(topicID) + "|" + ageBand + "|" + locale + "|" + promptVersion
-}
-
-func (m *MemoryStore) GetByKey(_ context.Context, topicID, ageBand, locale, promptVersion string) (TopicLesson, bool, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	l, ok := m.records[cacheKey(topicID, ageBand, locale, promptVersion)]
-	return l, ok, nil
-}
-
-func (m *MemoryStore) Upsert(_ context.Context, lesson TopicLesson) (TopicLesson, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	key := cacheKey(lesson.TopicID, lesson.AgeBand, lesson.Locale, lesson.PromptVersion)
-	if existing, ok := m.records[key]; ok {
-		lesson.ID = existing.ID
+	return &MemoryStore{
+		byID:       map[string]TopicLesson{},
+		contentOff: map[string]int{},
 	}
-	m.records[key] = lesson
+}
+
+func (m *MemoryStore) Latest(_ context.Context, topicID, ageBand, locale string) (TopicLesson, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var found TopicLesson
+	ok := false
+	for _, lesson := range m.byID {
+		if !sameLessonScope(lesson, topicID, ageBand, locale) {
+			continue
+		}
+		if !ok || lesson.GeneratedAt.After(found.GeneratedAt) {
+			found = lesson
+			ok = true
+		}
+	}
+	return found, ok, nil
+}
+
+func (m *MemoryStore) GetByID(_ context.Context, lessonID string) (TopicLesson, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	lesson, ok := m.byID[strings.ToLower(strings.TrimSpace(lessonID))]
+	return lesson, ok, nil
+}
+
+func (m *MemoryStore) Insert(_ context.Context, lesson TopicLesson) (TopicLesson, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	lesson.ID = strings.ToLower(strings.TrimSpace(lesson.ID))
+	m.byID[lesson.ID] = lesson
 	return lesson, nil
+}
+
+func (m *MemoryStore) ContentOffCount(_ context.Context, lessonID string) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.contentOff[strings.ToLower(strings.TrimSpace(lessonID))], nil
+}
+
+// SetContentOffCount is for tests that decide whether a revision should refresh early.
+func (m *MemoryStore) SetContentOffCount(lessonID string, n int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.contentOff[strings.ToLower(strings.TrimSpace(lessonID))] = n
+}
+
+func sameLessonScope(lesson TopicLesson, topicID, ageBand, locale string) bool {
+	return strings.EqualFold(lesson.TopicID, topicID) &&
+		lesson.AgeBand == ageBand &&
+		lesson.Locale == locale
 }

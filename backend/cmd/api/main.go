@@ -62,6 +62,7 @@ func main() {
 			generator = lessons.NewAzureResponsesGenerator(cfg.AIBaseURL, cfg.AIAPIKey, cfg.AIModel)
 		}
 		lessonSvc = lessons.NewService(lessons.NewSQLStore(db), topicStore, generator, cfg.LessonPromptVersion)
+		lessonSvc.SetRefreshPolicy(cfg.LessonMaxAgeMonths, cfg.LessonFeedbackRefreshCount)
 		journalSvc = journal.NewService(journal.NewSQLStore(db), accounts)
 		logger.Info("database connected", "auth", cfg.SQLServerAuth)
 	} else {

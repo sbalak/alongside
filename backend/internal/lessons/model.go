@@ -1,4 +1,4 @@
-// Package lessons manages shared AI-generated lessons and their 6-month cache.
+// Package lessons manages shared AI-generated lesson revisions.
 package lessons
 
 import (
@@ -126,7 +126,7 @@ func (c Content) Validate() error {
 	return nil
 }
 
-// TopicLesson is a stored shared lesson for a (TopicId, AgeBand, Locale, PromptVersion) key.
+// TopicLesson is one immutable revision of a shared lesson.
 type TopicLesson struct {
 	ID                 string
 	TopicID            string
@@ -142,10 +142,11 @@ type TopicLesson struct {
 
 // Result wraps a resolved lesson with cache/staleness metadata.
 type Result struct {
-	Lesson    TopicLesson
-	FromCache bool
-	Stale     bool
-	Notice    string
+	Lesson         TopicLesson
+	FromCache      bool
+	Stale          bool
+	Notice         string
+	NewerAvailable bool
 }
 
 // GenerationInput is the non-PII input passed to a LessonGenerator.
@@ -164,10 +165,20 @@ type LessonGenerator interface {
 	GenerateLesson(ctx context.Context, input GenerationInput) (Content, error)
 }
 
-// Store persists reusable TopicLessons.
+// Store persists lesson revisions. Insert never overwrites an existing row.
 type Store interface {
-	GetByKey(ctx context.Context, topicID, ageBand, locale, promptVersion string) (TopicLesson, bool, error)
-	Upsert(ctx context.Context, lesson TopicLesson) (TopicLesson, error)
+	Latest(ctx context.Context, topicID, ageBand, locale string) (TopicLesson, bool, error)
+	GetByID(ctx context.Context, lessonID string) (TopicLesson, bool, error)
+	Insert(ctx context.Context, lesson TopicLesson) (TopicLesson, error)
+	ContentOffCount(ctx context.Context, lessonID string) (int, error)
+}
+
+// OpenOptions chooses which revision a parent sees.
+type OpenOptions struct {
+	// PinnedLessonID is the revision this child already explored.
+	PinnedLessonID string
+	// PreferCurrent ignores the pin and opens the latest revision, refreshing it when it is due.
+	PreferCurrent bool
 }
 
 // TopicLookup reads a single topic from the shared catalogue.

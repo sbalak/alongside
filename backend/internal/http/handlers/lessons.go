@@ -5,8 +5,10 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/sbalak/alongside/backend/internal/http/middleware"
 	"github.com/sbalak/alongside/backend/internal/http/response"
 	"github.com/sbalak/alongside/backend/internal/lessons"
+	"github.com/sbalak/alongside/backend/internal/topics"
 )
 
 type lessonPayload struct {
@@ -21,6 +23,7 @@ type lessonPayload struct {
 	FromCache          bool            `json:"fromCache"`
 	Stale              bool            `json:"stale"`
 	Notice             string          `json:"notice,omitempty"`
+	NewerAvailable     bool            `json:"newerAvailable"`
 	Content            lessons.Content `json:"content"`
 }
 
@@ -37,15 +40,35 @@ func lessonData(r lessons.Result) lessonPayload {
 		FromCache:          r.FromCache,
 		Stale:              r.Stale,
 		Notice:             r.Notice,
+		NewerAvailable:     r.NewerAvailable,
 		Content:            r.Lesson.Content,
 	}
 }
 
-func GetLesson(svc *lessons.Service) http.HandlerFunc {
+func GetLesson(svc *lessons.Service, topicSvc *topics.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		topicID := r.PathValue("topicId")
 		locale := r.URL.Query().Get("locale")
-		res, err := svc.GetOrGenerate(r.Context(), topicID, locale)
+		childID := r.URL.Query().Get("childId")
+		preferCurrent := r.URL.Query().Get("current") == "1"
+		var pin string
+		if topicSvc != nil && childID != "" && !preferCurrent {
+			parent, ok := middleware.ParentFromContext(r.Context())
+			if !ok {
+				response.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Sign in to continue.")
+				return
+			}
+			var err error
+			pin, err = topicSvc.PinnedLesson(r.Context(), parent.ID, childID, topicID)
+			if err != nil {
+				writeFamilyError(w, err)
+				return
+			}
+		}
+		res, err := svc.GetOrGenerate(r.Context(), topicID, locale, lessons.OpenOptions{
+			PinnedLessonID: pin,
+			PreferCurrent:  preferCurrent,
+		})
 		if err != nil {
 			if errors.Is(err, lessons.ErrNotFound) {
 				response.Error(w, http.StatusNotFound, "NOT_FOUND", "We could not find that topic.")

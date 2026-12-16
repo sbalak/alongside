@@ -58,7 +58,8 @@ export type TopicActionType =
   | 'not_interested'
   | 'response_engaged'
   | 'response_restless'
-  | 'response_unmoved';
+  | 'response_unmoved'
+  | 'content_off';
 
 export type LessonSection = {
   heading: string;
@@ -112,6 +113,7 @@ export type TopicLesson = {
   fromCache: boolean;
   stale: boolean;
   notice?: string;
+  newerAvailable?: boolean;
   content: LessonContent;
 };
 
@@ -187,7 +189,13 @@ type FamilyValue = {
   today: (childId: string) => Promise<DailySuggestion>;
   topicAction: (
     childId: string,
-    body: { topicId: string; action: TopicActionType; reasonNote?: string; showAnother?: boolean },
+    body: {
+      topicId: string;
+      action: TopicActionType;
+      reasonNote?: string;
+      lessonId?: string;
+      showAnother?: boolean;
+    },
   ) => Promise<DailySuggestion>;
   anotherTopic: (childId: string) => Promise<DailySuggestion>;
   todayCandidates: (
@@ -195,7 +203,7 @@ type FamilyValue = {
     opts?: { interest?: string; learningWorld?: string },
   ) => Promise<Topic[]>;
   chooseTodayTopic: (childId: string, topicId: string) => Promise<DailySuggestion>;
-  lesson: (topicId: string) => Promise<TopicLesson>;
+  lesson: (topicId: string, childId?: string, opts?: { current?: boolean }) => Promise<TopicLesson>;
   journey: (childId: string) => Promise<JourneyData>;
   journalEntry: (childId: string, entryId: string) => Promise<JournalEntry>;
   createJournalEntry: (childId: string, input: JournalInput) => Promise<JournalEntry>;
@@ -334,8 +342,12 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
           body: { topicId },
         });
       },
-      lesson(topicId) {
-        return api<TopicLesson>(`/topics/${topicId}/lesson`);
+      lesson(topicId, childId, opts) {
+        const params = new URLSearchParams();
+        if (childId) params.set('childId', childId);
+        if (opts?.current) params.set('current', '1');
+        const query = params.toString();
+        return api<TopicLesson>(`/topics/${topicId}/lesson${query ? `?${query}` : ''}`);
       },
       journey(childId) {
         return api<JourneyData>(`/children/${childId}/journey`);

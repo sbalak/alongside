@@ -53,7 +53,7 @@ func sampleTopic() topics.Topic {
 	}
 }
 
-func TestCacheReuseAndSixMonthRefresh(t *testing.T) {
+func TestCacheReuseAndYearlyRefresh(t *testing.T) {
 	store := NewMemoryStore()
 	gen := &countingGenerator{inner: MockGenerator{}}
 	svc := NewService(store, stubTopics{topic: sampleTopic()}, gen, "v1")
@@ -61,8 +61,7 @@ func TestCacheReuseAndSixMonthRefresh(t *testing.T) {
 	baseTime := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
 	svc.now = func() time.Time { return baseTime }
 
-	// First open generates and caches.
-	r1, err := svc.GetOrGenerate(context.Background(), sampleTopic().ID, "en")
+	r1, err := svc.GetOrGenerate(context.Background(), sampleTopic().ID, "en", OpenOptions{})
 	if err != nil {
 		t.Fatalf("first open: %v", err)
 	}
@@ -70,34 +69,96 @@ func TestCacheReuseAndSixMonthRefresh(t *testing.T) {
 		t.Fatalf("expected fresh generation (calls=%d, fromCache=%v)", gen.calls, r1.FromCache)
 	}
 
-	// Second open reuses cache without calling AI.
-	svc.now = func() time.Time { return baseTime.AddDate(0, 3, 0) }
-	r2, err := svc.GetOrGenerate(context.Background(), sampleTopic().ID, "en")
+	svc.now = func() time.Time { return baseTime.AddDate(0, 6, 1) }
+	r2, err := svc.GetOrGenerate(context.Background(), sampleTopic().ID, "en", OpenOptions{})
 	if err != nil {
-		t.Fatalf("second open: %v", err)
+		t.Fatalf("within the year: %v", err)
 	}
-	if !r2.FromCache || gen.calls != 1 {
-		t.Fatalf("expected cache hit (calls=%d, fromCache=%v)", gen.calls, r2.FromCache)
+	if !r2.FromCache || gen.calls != 1 || r2.Lesson.ID != r1.Lesson.ID {
+		t.Fatalf("expected the same revision inside a year (calls=%d, fromCache=%v)", gen.calls, r2.FromCache)
 	}
 
-	// After 6 calendar months, refreshes automatically.
-	svc.now = func() time.Time { return baseTime.AddDate(0, 6, 1) }
-	r3, err := svc.GetOrGenerate(context.Background(), sampleTopic().ID, "en")
+	svc.now = func() time.Time { return baseTime.AddDate(0, 12, 1) }
+	r3, err := svc.GetOrGenerate(context.Background(), sampleTopic().ID, "en", OpenOptions{})
 	if err != nil {
 		t.Fatalf("stale refresh: %v", err)
 	}
-	if r3.FromCache || gen.calls != 2 {
-		t.Fatalf("expected refresh (calls=%d, fromCache=%v)", gen.calls, r3.FromCache)
+	if r3.FromCache || gen.calls != 2 || r3.Lesson.ID == r1.Lesson.ID {
+		t.Fatalf("expected a new revision (calls=%d, fromCache=%v)", gen.calls, r3.FromCache)
+	}
+	kept, ok, err := store.GetByID(context.Background(), r1.Lesson.ID)
+	if err != nil || !ok || kept.ID != r1.Lesson.ID {
+		t.Fatalf("old revision should stay, got ok=%v err=%v", ok, err)
 	}
 
-	// When AI fails and stale cache exists, returns stale content with notice.
-	svc.now = func() time.Time { return baseTime.AddDate(1, 1, 0) }
+	svc.now = func() time.Time { return baseTime.AddDate(2, 1, 0) }
 	gen.fail = true
-	r4, err := svc.GetOrGenerate(context.Background(), sampleTopic().ID, "en")
+	r4, err := svc.GetOrGenerate(context.Background(), sampleTopic().ID, "en", OpenOptions{})
 	if err != nil {
 		t.Fatalf("stale fallback should not error: %v", err)
 	}
-	if !r4.Stale || !r4.FromCache || r4.Notice == "" {
-		t.Fatalf("expected stale fallback with notice, got %+v", r4)
+	if !r4.Stale || !r4.FromCache || r4.Notice == "" || r4.Lesson.ID != r3.Lesson.ID {
+		t.Fatalf("expected the previous revision with a notice, got %+v", r4)
+	}
+}
+
+func TestPinnedLessonStaysAfterANewerRevision(t *testing.T) {
+	store := NewMemoryStore()
+	gen := &countingGenerator{inner: MockGenerator{}}
+	svc := NewService(store, stubTopics{topic: sampleTopic()}, gen, "v1")
+	baseTime := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
+	svc.now = func() time.Time { return baseTime }
+
+	first, err := svc.GetOrGenerate(context.Background(), sampleTopic().ID, "en", OpenOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.now = func() time.Time { return baseTime.AddDate(1, 0, 2) }
+	latest, err := svc.GetOrGenerate(context.Background(), sampleTopic().ID, "en", OpenOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinned, err := svc.GetOrGenerate(context.Background(), sampleTopic().ID, "en", OpenOptions{PinnedLessonID: first.Lesson.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pinned.Lesson.ID != first.Lesson.ID || !pinned.NewerAvailable || gen.calls != 2 {
+		t.Fatalf("pinned open should keep the explored revision, got id=%s newer=%v calls=%d", pinned.Lesson.ID, pinned.NewerAvailable, gen.calls)
+	}
+	current, err := svc.GetOrGenerate(context.Background(), sampleTopic().ID, "en", OpenOptions{PinnedLessonID: first.Lesson.ID, PreferCurrent: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current.Lesson.ID != latest.Lesson.ID || current.NewerAvailable {
+		t.Fatalf("prefer current should open the latest revision, got %+v", current.Lesson.ID)
+	}
+}
+
+func TestContentOffWritesANewRevisionInsideTheYear(t *testing.T) {
+	store := NewMemoryStore()
+	gen := &countingGenerator{inner: MockGenerator{}}
+	svc := NewService(store, stubTopics{topic: sampleTopic()}, gen, "v1")
+	baseTime := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
+	svc.now = func() time.Time { return baseTime }
+
+	first, err := svc.GetOrGenerate(context.Background(), sampleTopic().ID, "en", OpenOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.SetContentOffCount(first.Lesson.ID, 5)
+	svc.now = func() time.Time { return baseTime.AddDate(0, 3, 0) }
+	next, err := svc.GetOrGenerate(context.Background(), sampleTopic().ID, "en", OpenOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next.Lesson.ID == first.Lesson.ID || gen.calls != 2 {
+		t.Fatalf("expected a new revision after five notes, got id=%s calls=%d", next.Lesson.ID, gen.calls)
+	}
+	again, err := svc.GetOrGenerate(context.Background(), sampleTopic().ID, "en", OpenOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Lesson.ID != next.Lesson.ID || !again.FromCache || gen.calls != 2 {
+		t.Fatalf("the new revision should stay until it is due, got id=%s calls=%d", again.Lesson.ID, gen.calls)
 	}
 }

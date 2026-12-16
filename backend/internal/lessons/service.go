@@ -7,17 +7,26 @@ import (
 	"log/slog"
 	"strings"
 	"time"
+
+	"github.com/sbalak/alongside/backend/internal/topics"
 )
 
 const DefaultLocale = "en"
 
-// Service resolves cached shared lessons or generates and caches them on first open.
+const (
+	defaultMaxAgeMonths         = 12
+	defaultFeedbackRefreshCount = 5
+)
+
+// Service resolves shared lesson revisions or generates a new one when the current revision is due.
 type Service struct {
-	store         Store
-	topics        TopicLookup
-	generator     LessonGenerator
-	promptVersion string
-	now           func() time.Time
+	store                Store
+	topics               TopicLookup
+	generator            LessonGenerator
+	promptVersion        string
+	maxAgeMonths         int
+	feedbackRefreshCount int
+	now                  func() time.Time
 }
 
 func NewService(store Store, topicLookup TopicLookup, generator LessonGenerator, promptVersion string) *Service {
@@ -28,17 +37,31 @@ func NewService(store Store, topicLookup TopicLookup, generator LessonGenerator,
 		generator = MockGenerator{}
 	}
 	return &Service{
-		store:         store,
-		topics:        topicLookup,
-		generator:     generator,
-		promptVersion: promptVersion,
-		now:           func() time.Time { return time.Now().UTC() },
+		store:                store,
+		topics:               topicLookup,
+		generator:            generator,
+		promptVersion:        promptVersion,
+		maxAgeMonths:         defaultMaxAgeMonths,
+		feedbackRefreshCount: defaultFeedbackRefreshCount,
+		now:                  func() time.Time { return time.Now().UTC() },
 	}
 }
 
-// GetOrGenerate returns a cached lesson if fresh (<= 6 calendar months), or generates and saves one.
-// If AI fails and stale content exists, returns the stale content with a non-blocking notice.
-func (s *Service) GetOrGenerate(ctx context.Context, topicID, locale string) (Result, error) {
+// SetRefreshPolicy sets how old a current revision may be, and how many families
+// can mark it off before the next open writes a new revision. Values below 1 are ignored.
+func (s *Service) SetRefreshPolicy(maxAgeMonths, feedbackRefreshCount int) {
+	if maxAgeMonths > 0 {
+		s.maxAgeMonths = maxAgeMonths
+	}
+	if feedbackRefreshCount > 0 {
+		s.feedbackRefreshCount = feedbackRefreshCount
+	}
+}
+
+// GetOrGenerate returns the revision this child already explored, or the current one.
+// A current revision is rewritten only when it is older than the configured age or enough families marked it off.
+// The previous row is kept. If AI fails and a revision exists, that revision is returned with a notice.
+func (s *Service) GetOrGenerate(ctx context.Context, topicID, locale string, opt OpenOptions) (Result, error) {
 	if strings.TrimSpace(locale) == "" {
 		locale = DefaultLocale
 	}
@@ -47,12 +70,38 @@ func (s *Service) GetOrGenerate(ctx context.Context, topicID, locale string) (Re
 		return Result{}, ErrNotFound
 	}
 
+	if pin := strings.TrimSpace(opt.PinnedLessonID); pin != "" && !opt.PreferCurrent {
+		pinned, found, err := s.store.GetByID(ctx, pin)
+		if err != nil {
+			return Result{}, err
+		}
+		if found && strings.EqualFold(pinned.TopicID, topic.ID) {
+			latest, hasLatest, err := s.store.Latest(ctx, topic.ID, topic.AgeWindow, locale)
+			if err != nil {
+				return Result{}, err
+			}
+			return Result{
+				Lesson:         pinned,
+				FromCache:      true,
+				NewerAvailable: hasLatest && !strings.EqualFold(latest.ID, pinned.ID),
+			}, nil
+		}
+	}
+
 	now := s.now()
-	cached, found, err := s.store.GetByKey(ctx, topic.ID, topic.AgeWindow, locale, s.promptVersion)
+	cached, found, err := s.store.Latest(ctx, topic.ID, topic.AgeWindow, locale)
 	if err != nil {
 		return Result{}, err
 	}
-	if found && !isStale(cached.GeneratedAt, now) {
+	off := 0
+	if found {
+		off, err = s.store.ContentOffCount(ctx, cached.ID)
+		if err != nil {
+			return Result{}, err
+		}
+	}
+	due := !found || isStale(cached.GeneratedAt, now, s.maxAgeMonths) || off >= s.feedbackRefreshCount
+	if found && !due {
 		return Result{Lesson: cached, FromCache: true}, nil
 	}
 
@@ -63,41 +112,20 @@ func (s *Service) GetOrGenerate(ctx context.Context, topicID, locale string) (Re
 		PromptVersion: s.promptVersion,
 	})
 	if err != nil {
-		slog.Warn("lesson generation failed", "provider", s.generator.ProviderName(), "has_stale_cache", found, "err", err.Error())
+		slog.Warn("lesson generation failed", "provider", s.generator.ProviderName(), "has_revision", found, "err", err.Error())
 		if found {
-			return Result{
-				Lesson:    cached,
-				FromCache: true,
-				Stale:     true,
-				Notice:    "Showing an earlier version of this lesson while refresh is unavailable.",
-			}, nil
+			return staleResult(cached), nil
 		}
 		return Result{}, err
 	}
 	if err := content.Validate(); err != nil {
 		if found {
-			return Result{
-				Lesson:    cached,
-				FromCache: true,
-				Stale:     true,
-				Notice:    "Showing an earlier version of this lesson while refresh is unavailable.",
-			}, nil
+			return staleResult(cached), nil
 		}
 		return Result{}, err
 	}
 
-	stored, err := s.store.Upsert(ctx, TopicLesson{
-		ID:                 newID(),
-		TopicID:            topic.ID,
-		AgeBand:            topic.AgeWindow,
-		Locale:             locale,
-		PromptVersion:      s.promptVersion,
-		Content:            content,
-		GeneratedAt:        now,
-		UpdatedAt:          now,
-		GenerationProvider: s.generator.ProviderName(),
-		GenerationModel:    s.generator.ModelName(),
-	})
+	stored, err := s.insert(ctx, topic, locale, content, now)
 	if err != nil {
 		return Result{}, err
 	}
@@ -126,7 +154,15 @@ func (s *Service) Refresh(ctx context.Context, topicID, locale string) (Result, 
 		return Result{}, err
 	}
 	now := s.now()
-	stored, err := s.store.Upsert(ctx, TopicLesson{
+	stored, err := s.insert(ctx, topic, locale, content, now)
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Lesson: stored, FromCache: false}, nil
+}
+
+func (s *Service) insert(ctx context.Context, topic topics.Topic, locale string, content Content, now time.Time) (TopicLesson, error) {
+	return s.store.Insert(ctx, TopicLesson{
 		ID:                 newID(),
 		TopicID:            topic.ID,
 		AgeBand:            topic.AgeWindow,
@@ -138,15 +174,23 @@ func (s *Service) Refresh(ctx context.Context, topicID, locale string) (Result, 
 		GenerationProvider: s.generator.ProviderName(),
 		GenerationModel:    s.generator.ModelName(),
 	})
-	if err != nil {
-		return Result{}, err
-	}
-	return Result{Lesson: stored, FromCache: false}, nil
 }
 
-// isStale returns true when generatedAt is more than 6 calendar months before now.
-func isStale(generatedAt, now time.Time) bool {
-	return generatedAt.AddDate(0, 6, 0).Before(now)
+func staleResult(cached TopicLesson) Result {
+	return Result{
+		Lesson:    cached,
+		FromCache: true,
+		Stale:     true,
+		Notice:    "Showing an earlier version of this lesson while refresh is unavailable.",
+	}
+}
+
+// isStale returns true when generatedAt is more than maxAgeMonths calendar months before now.
+func isStale(generatedAt, now time.Time, maxAgeMonths int) bool {
+	if maxAgeMonths < 1 {
+		maxAgeMonths = defaultMaxAgeMonths
+	}
+	return generatedAt.AddDate(0, maxAgeMonths, 0).Before(now)
 }
 
 func newID() string {

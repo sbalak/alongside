@@ -68,7 +68,7 @@ func New(
 			mux.HandleFunc("POST /api/v1/children/{childId}/today/choose", handlers.PostTodayChoose(topicSvc))
 		}
 		if lessonSvc != nil {
-			mux.HandleFunc("GET /api/v1/topics/{topicId}/lesson", handlers.GetLesson(lessonSvc))
+			mux.HandleFunc("GET /api/v1/topics/{topicId}/lesson", handlers.GetLesson(lessonSvc, topicSvc))
 			mux.HandleFunc("POST /api/v1/topics/{topicId}/lesson/refresh", handlers.RefreshLesson(lessonSvc, cfg.AppEnv == "development"))
 		}
 		if journalSvc != nil {

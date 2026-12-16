@@ -169,7 +169,7 @@ func TestTodayPersistsSkipsNeverRepeatAndIsolatesChildren(t *testing.T) {
 		t.Fatalf("expected 5-6 topic for Child B, got %+v", firstB.Topic)
 	}
 
-	nextA, err := svc.RecordAction(ctx, owner.ID, childA.ID, firstA.Topic.ID, EventAlreadyKnows, "", true)
+	nextA, err := svc.RecordAction(ctx, owner.ID, childA.ID, firstA.Topic.ID, EventAlreadyKnows, "", "", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestTodayPersistsSkipsNeverRepeatAndIsolatesChildren(t *testing.T) {
 		t.Fatalf("expected blink-4-5 next, got %+v", nextA.Topic)
 	}
 
-	deferred, err := svc.RecordAction(ctx, owner.ID, childA.ID, nextA.Topic.ID, EventDeferred, "", false)
+	deferred, err := svc.RecordAction(ctx, owner.ID, childA.ID, nextA.Topic.ID, EventDeferred, "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +289,7 @@ func TestNotInterestedDampensWorldOnNextPick(t *testing.T) {
 		t.Fatalf("expected animals first from interest, got %+v", first.Topic)
 	}
 
-	next, err := svc.RecordAction(ctx, owner.ID, child.ID, first.Topic.ID, EventNotInterested, "", true)
+	next, err := svc.RecordAction(ctx, owner.ID, child.ID, first.Topic.ID, EventNotInterested, "", "", true)
 	if err != nil {
 		t.Fatal(err)
 	}

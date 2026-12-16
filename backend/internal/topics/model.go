@@ -19,6 +19,8 @@ const (
 	EventResponseEngaged  = "response_engaged"
 	EventResponseRestless = "response_restless"
 	EventResponseUnmoved  = "response_unmoved"
+	// Optional content note. It does not skip the topic. Enough of these can refresh a lesson for the next family.
+	EventContentOff = "content_off"
 )
 
 const (
@@ -54,6 +56,7 @@ type Event struct {
 	LocalDate  string
 	EventType  string
 	ReasonNote string
+	LessonID   string
 	CreatedAt  time.Time
 }
 

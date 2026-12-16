@@ -51,8 +51,10 @@ type Config struct {
 	// AIModel is the model name for openai, or the deployment name for azure_openai.
 	AIModel string
 	// AIBaseURL is the Azure endpoint base, for example https://<resource>.services.ai.azure.com/openai/v1.
-	AIBaseURL           string
-	LessonPromptVersion string
+	AIBaseURL                  string
+	LessonPromptVersion        string
+	LessonMaxAgeMonths         int
+	LessonFeedbackRefreshCount int
 }
 
 // DatabaseConfigured reports whether the discrete SQL Server settings
@@ -68,28 +70,30 @@ func Load() (Config, error) {
 	}
 
 	cfg := Config{
-		AppEnv:              getenv("APP_ENV", "development"),
-		HTTPPort:            getenv("HTTP_PORT", "8080"),
-		LogLevel:            getenv("LOG_LEVEL", "info"),
-		SQLServerAuth:       strings.ToLower(getenv("SQLSERVER_AUTH", "")),
-		SQLServerHost:       strings.TrimSpace(os.Getenv("SQLSERVER_HOST")),
-		SQLServerPort:       getenv("SQLSERVER_PORT", "1433"),
-		SQLServerDatabase:   strings.TrimSpace(os.Getenv("SQLSERVER_DATABASE")),
-		SQLServerUser:       os.Getenv("SQLSERVER_USER"),
-		SQLServerPassword:   os.Getenv("SQLSERVER_PASSWORD"),
-		SQLServerEncrypt:    getenvBool("SQLSERVER_ENCRYPT", false),
-		DevAuthEnabled:      getenvBool("DEV_AUTH_ENABLED", false),
-		CORSOrigins:         corsOrigins(getenv("APP_ENV", "development"), os.Getenv("CORS_ORIGINS")),
-		AppPublicURL:        strings.TrimRight(strings.TrimSpace(getenv("APP_PUBLIC_URL", "http://localhost:8082")), "/"),
-		CookieDomain:        strings.TrimSpace(os.Getenv("COOKIE_DOMAIN")),
-		EmailProvider:       strings.ToLower(getenv("EMAIL_PROVIDER", "none")),
-		EmailFrom:           strings.TrimSpace(os.Getenv("EMAIL_FROM")),
-		ResendAPIKey:        os.Getenv("RESEND_API_KEY"),
-		AIProvider:          getenv("AI_PROVIDER", "mock"),
-		AIAPIKey:            os.Getenv("AI_API_KEY"),
-		AIModel:             strings.TrimSpace(os.Getenv("AI_MODEL")),
-		AIBaseURL:           strings.TrimSpace(os.Getenv("AI_BASE_URL")),
-		LessonPromptVersion: getenv("LESSON_PROMPT_VERSION", "v1"),
+		AppEnv:                     getenv("APP_ENV", "development"),
+		HTTPPort:                   getenv("HTTP_PORT", "8080"),
+		LogLevel:                   getenv("LOG_LEVEL", "info"),
+		SQLServerAuth:              strings.ToLower(getenv("SQLSERVER_AUTH", "")),
+		SQLServerHost:              strings.TrimSpace(os.Getenv("SQLSERVER_HOST")),
+		SQLServerPort:              getenv("SQLSERVER_PORT", "1433"),
+		SQLServerDatabase:          strings.TrimSpace(os.Getenv("SQLSERVER_DATABASE")),
+		SQLServerUser:              os.Getenv("SQLSERVER_USER"),
+		SQLServerPassword:          os.Getenv("SQLSERVER_PASSWORD"),
+		SQLServerEncrypt:           getenvBool("SQLSERVER_ENCRYPT", false),
+		DevAuthEnabled:             getenvBool("DEV_AUTH_ENABLED", false),
+		CORSOrigins:                corsOrigins(getenv("APP_ENV", "development"), os.Getenv("CORS_ORIGINS")),
+		AppPublicURL:               strings.TrimRight(strings.TrimSpace(getenv("APP_PUBLIC_URL", "http://localhost:8082")), "/"),
+		CookieDomain:               strings.TrimSpace(os.Getenv("COOKIE_DOMAIN")),
+		EmailProvider:              strings.ToLower(getenv("EMAIL_PROVIDER", "none")),
+		EmailFrom:                  strings.TrimSpace(os.Getenv("EMAIL_FROM")),
+		ResendAPIKey:               os.Getenv("RESEND_API_KEY"),
+		AIProvider:                 getenv("AI_PROVIDER", "mock"),
+		AIAPIKey:                   os.Getenv("AI_API_KEY"),
+		AIModel:                    strings.TrimSpace(os.Getenv("AI_MODEL")),
+		AIBaseURL:                  strings.TrimSpace(os.Getenv("AI_BASE_URL")),
+		LessonPromptVersion:        getenv("LESSON_PROMPT_VERSION", "v1"),
+		LessonMaxAgeMonths:         getenvInt("LESSON_MAX_AGE_MONTHS", 12),
+		LessonFeedbackRefreshCount: getenvInt("LESSON_FEEDBACK_REFRESH_COUNT", 5),
 	}
 
 	if strings.TrimSpace(cfg.HTTPPort) == "" {
@@ -298,6 +302,18 @@ func getenv(key, fallback string) string {
 		return fallback
 	}
 	return value
+}
+
+func getenvInt(key string, fallback int) int {
+	value := strings.TrimSpace(os.Getenv(key))
+	if value == "" {
+		return fallback
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed < 1 {
+		return fallback
+	}
+	return parsed
 }
 
 func getenvBool(key string, fallback bool) bool {

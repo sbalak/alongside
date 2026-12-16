@@ -158,7 +158,7 @@ func (s *Service) Choose(ctx context.Context, userID, childID, topicID string) (
 
 // RecordAction saves a parent's response to a topic for one child.
 // If showAnother is true, it immediately picks and returns the next shuffled topic for today.
-func (s *Service) RecordAction(ctx context.Context, userID, childID, topicID, action, reasonNote string, showAnother bool) (DailySuggestion, error) {
+func (s *Service) RecordAction(ctx context.Context, userID, childID, topicID, action, reasonNote, lessonID string, showAnother bool) (DailySuggestion, error) {
 	parent, child, locNow, err := s.ownedContext(ctx, userID, childID)
 	if err != nil {
 		return DailySuggestion{}, err
@@ -184,6 +184,7 @@ func (s *Service) RecordAction(ctx context.Context, userID, childID, topicID, ac
 		LocalDate:  localDate,
 		EventType:  action,
 		ReasonNote: reasonNote,
+		LessonID:   strings.TrimSpace(lessonID),
 		CreatedAt:  s.now().UTC(),
 	}
 	if err := s.store.InsertEvent(ctx, event); err != nil {
@@ -191,6 +192,31 @@ func (s *Service) RecordAction(ctx context.Context, userID, childID, topicID, ac
 	}
 
 	return s.resolveToday(ctx, userID, child.ID, showAnother)
+}
+
+// PinnedLesson is the revision this child explored for the topic. Empty when they have not explored one.
+func (s *Service) PinnedLesson(ctx context.Context, userID, childID, topicID string) (string, error) {
+	_, child, _, err := s.ownedContext(ctx, userID, childID)
+	if err != nil {
+		return "", err
+	}
+	events, err := s.store.ListChildEvents(ctx, child.ID)
+	if err != nil {
+		return "", err
+	}
+	var pin string
+	var at time.Time
+	topicID = strings.ToLower(strings.TrimSpace(topicID))
+	for _, ev := range events {
+		if strings.ToLower(ev.TopicID) != topicID || ev.EventType != EventExplored || strings.TrimSpace(ev.LessonID) == "" {
+			continue
+		}
+		if pin == "" || ev.CreatedAt.After(at) {
+			pin = ev.LessonID
+			at = ev.CreatedAt
+		}
+	}
+	return pin, nil
 }
 
 func (s *Service) resolveToday(ctx context.Context, userID, childID string, forceNew bool) (DailySuggestion, error) {
@@ -559,7 +585,7 @@ func excludeWorld(list []Topic, world string) []Topic {
 func isActionEvent(action string) bool {
 	switch action {
 	case EventExplored, EventTooAdvanced, EventTooEasy, EventAlreadyKnows, EventDeferred, EventReplaced,
-		EventNotInterested, EventResponseEngaged, EventResponseRestless, EventResponseUnmoved:
+		EventNotInterested, EventResponseEngaged, EventResponseRestless, EventResponseUnmoved, EventContentOff:
 		return true
 	default:
 		return false
